@@ -18,14 +18,28 @@ jobs:
         run: |
           python3 << 'PY'
           import base64, pathlib
-          for name in ["apple-touch-icon", "icon-192"]:
-              b64 = pathlib.Path(f"icons/{name}.b64").read_text().strip()
-              raw = base64.b64decode(b64)
-              pathlib.Path(f"icons/{name}.png").write_bytes(raw)
-              print(name, len(raw), raw[:4])
-          pathlib.Path("icons/icon-512.png").write_bytes(
-              pathlib.Path("icons/icon-192.png").read_bytes()
-          )
+          # Prefer larger/complete b64
+          candidates = []
+          for name in ["icon-192", "apple-touch-icon"]:
+              p = pathlib.Path(f"icons/{name}.b64")
+              if p.exists():
+                  b64 = p.read_text().strip()
+                  try:
+                      raw = base64.b64decode(b64)
+                      if raw[:4] == b'\x89PNG' and b'IEND' in raw:
+                          candidates.append((len(raw), name, raw))
+                          print(name, 'ok', len(raw))
+                      else:
+                          print(name, 'invalid png')
+                  except Exception as e:
+                      print(name, 'decode err', e)
+          if not candidates:
+              raise SystemExit('no valid icons')
+          candidates.sort(reverse=True)
+          best = candidates[0][2]
+          print('using size', len(best))
+          for name in ["apple-touch-icon", "icon-192", "icon-512"]:
+              pathlib.Path(f"icons/{name}.png").write_bytes(best)
           PY
       - name: Commit icons
         run: |
