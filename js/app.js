@@ -1,5 +1,5 @@
 /**
- * SVG Anime Chat — full-screen chatbot
+ * Akino — full-screen SVG animation chatbot
  */
 import { cleanSVG, captureSVGToPNG, buildStandaloneHTML, downloadFile } from './exporter.js';
 import { loadSettings, saveSettings, generateAnimation } from './ai.js';
@@ -50,7 +50,7 @@ function appendChat(role, html) {
   if (role === 'bot') {
     div.innerHTML = `
       <div class="chat-avatar">
-        <img src="icons/icon.svg" alt="" width="36" height="36" />
+        <img src="${window.AKINO_AVATAR || 'icons/icon.svg'}" alt="Akino" width="36" height="36" />
       </div>
       <div class="chat-bubble">${html}</div>`;
   } else {
