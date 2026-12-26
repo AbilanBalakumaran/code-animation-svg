@@ -1,5 +1,5 @@
-/* SVG Motion Studio — Service Worker (app-shell offline cache) */
-const CACHE_NAME = 'sms-v2';
+/* SVG Anime Chat — Service Worker */
+const CACHE_NAME = 'sms-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,8 +9,6 @@ const APP_SHELL = [
   './js/exporter.js',
   './manifest.json',
   './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -31,11 +29,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) {
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML/CSS/JS so updates appear quickly
   if (request.destination === 'document' || request.destination === 'script' || request.destination === 'style' ||
       url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     event.respondWith(
