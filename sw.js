@@ -1,5 +1,5 @@
 /* Akino — always fetch latest */
-const CACHE_NAME = 'akino-v10';
+const CACHE_NAME = 'akino-v11';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
