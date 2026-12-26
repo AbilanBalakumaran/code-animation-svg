@@ -1,7 +1,7 @@
 /* Akino — network-first + PWA photo icons */
 const CACHE_NAME = 'akino-v9';
 
-importScripts('./js/icons-data.js');
+importScripts('./js/icon-b64-192.js', './js/icon-b64-512.js', './js/icon-b64-180.js', './js/icons-data.js');
 
 function iconResponse(b64) {
   const bin = atob(b64);
