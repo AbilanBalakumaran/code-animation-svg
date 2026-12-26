@@ -11,9 +11,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>Akino</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=14" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="css/style.css?v=17" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 </head>
 <body>
@@ -150,8 +150,8 @@
     </div>
   </div>
 
-  <script src="js/avatar.js?v=14"></script>
-  <script type="module" src="js/app.js?v=14"></script>
+  <script src="js/avatar.js?v=17"></script>
+  <script type="module" src="js/app.js?v=17"></script>
   <script>
     if (window.AKINO_AVATAR) {
       document.querySelectorAll('[data-akino-avatar]').forEach((img) => {
@@ -161,7 +161,7 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./sw.js?v=14');
+          const reg = await navigator.serviceWorker.register('./sw.js?v=17');
           reg.update().catch(() => {});
           let refreshing = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {
