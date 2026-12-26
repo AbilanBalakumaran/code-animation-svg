@@ -13,14 +13,14 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
-  <link rel="stylesheet" href="css/style.css?v=7" />
+  <link rel="stylesheet" href="css/style.css?v=9" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 </head>
 <body>
   <div id="app" class="chat-app">
     <header class="chat-top">
       <div class="chat-brand">
-        <img src="" data-akino-avatar class="akino-av" alt="Akino" width="32" height="32" />
+        <img src="icons/icon.svg" data-akino-avatar class="akino-av" alt="Akino" width="32" height="32" />
         <span>Akino</span>
       </div>
       <div class="chat-top-actions">
@@ -43,7 +43,7 @@
     <div id="chat-messages" class="chat-feed">
       <div class="chat-msg bot">
         <div class="chat-avatar">
-          <img src="" data-akino-avatar class="akino-av" alt="Akino" width="36" height="36" />
+          <img src="icons/icon.svg" data-akino-avatar class="akino-av" alt="Akino" width="36" height="36" />
         </div>
         <div class="chat-bubble">
           Salut, moi c’est <strong>Akino</strong> 👋<br><br>
@@ -54,7 +54,7 @@
 
     <div id="chat-typing" class="chat-typing" hidden>
       <div class="chat-avatar">
-        <img src="" data-akino-avatar class="akino-av" alt="" width="36" height="36" />
+        <img src="icons/icon.svg" data-akino-avatar class="akino-av" alt="" width="36" height="36" />
       </div>
       <div class="chat-bubble typing-bubble">
         <svg class="typing-dots" viewBox="0 0 40 16" width="40" height="16">
@@ -150,25 +150,24 @@
     </div>
   </div>
 
-  <script src="js/avatar.js?v=7"></script>
-  <script type="module" src="js/app.js?v=7"></script>
+  <script src="js/avatar-p0.js?v=9"></script>
+  <script src="js/avatar-p1.js?v=9"></script>
+  <script src="js/avatar-p2.js?v=9"></script>
+  <script src="js/avatar-p3.js?v=9"></script>
+  <script src="js/avatar-p4.js?v=9"></script>
+  <script src="js/avatar.js?v=9"></script>
+  <script type="module" src="js/app.js?v=9"></script>
   <script>
     document.querySelectorAll('[data-akino-avatar]').forEach((img) => {
-      if (window.AKINO_AVATAR) img.src = window.AKINO_AVATAR;
+      if (window.AKINO_AVATAR && window.AKINO_AVATAR.indexOf('base64,') > -1 && window.AKINO_AVATAR.length > 100) {
+        img.src = window.AKINO_AVATAR;
+      }
     });
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./sw.js?v=7');
+          const reg = await navigator.serviceWorker.register('./sw.js?v=9');
           reg.update().catch(() => {});
-          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          reg.addEventListener('updatefound', () => {
-            const nw = reg.installing;
-            if (!nw) return;
-            nw.addEventListener('statechange', () => {
-              if (nw.state === 'installed' && navigator.serviceWorker.controller) window.location.reload();
-            });
-          });
           let refreshing = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {
             if (refreshing) return;
