@@ -50,12 +50,7 @@ function appendChat(role, html) {
   if (role === 'bot') {
     div.innerHTML = `
       <div class="chat-avatar">
-        <svg viewBox="0 0 40 40" width="32" height="32">
-          <circle cx="20" cy="20" r="18" fill="#de2c42"/>
-          <circle cx="14" cy="17" r="2.2" fill="#0a0f1c"/>
-          <circle cx="26" cy="17" r="2.2" fill="#0a0f1c"/>
-          <path d="M14 24 Q20 28 26 24" stroke="#0a0f1c" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-        </svg>
+        <img src="icons/icon.svg" alt="" width="36" height="36" />
       </div>
       <div class="chat-bubble">${html}</div>`;
   } else {
@@ -101,10 +96,7 @@ function applyGSAPCode(code) {
   if (!state.svgElement) return null;
   killTimeline();
   try {
-    const tl = gsap.timeline({
-      paused: false,
-      repeat: -1,
-    });
+    const tl = gsap.timeline({ paused: false, repeat: -1 });
     const scope = { tl, gsap, document };
     const fn = new Function(...Object.keys(scope), `"use strict";\n${code}`);
     fn(...Object.values(scope));
@@ -218,9 +210,7 @@ function appendAnimatedPreview(code) {
 
   actions.addEventListener('click', (e) => {
     const act = e.target.closest('button')?.dataset.act;
-    if (act === 'replay' && localTl) {
-      localTl.restart();
-    }
+    if (act === 'replay' && localTl) localTl.restart();
     if (act === 'code') {
       appendChat('bot', `<pre style="white-space:pre-wrap;font-size:11px;max-height:160px;overflow:auto">${escapeChat(code)}</pre>`);
     }
