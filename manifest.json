@@ -1,12 +1,12 @@
 {
-  "name": "Akino",
-  "short_name": "Akino",
-  "description": "Akino — chatbot d’animation SVG, style anime",
+  "name": "Nexus",
+  "short_name": "Nexus",
+  "description": "Nexus — chatbot d’animation SVG, style anime",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#060e1c",
-  "theme_color": "#060e1c",
+  "background_color": "#0a1628",
+  "theme_color": "#0a1628",
   "lang": "fr",
   "icons": [
     {

@@ -1,19 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <radialGradient id="core" cx="38%" cy="35%" r="55%">
-      <stop offset="0%" stop-color="#e8f7ff"/>
-      <stop offset="20%" stop-color="#7dd3ff"/>
-      <stop offset="55%" stop-color="#2b9fff"/>
-      <stop offset="100%" stop-color="#0a3a7a"/>
-    </radialGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="55%" stop-color="#1a6fd4" stop-opacity="0"/>
-      <stop offset="80%" stop-color="#3ba0ff" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="#5ec8ff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <circle cx="256" cy="256" r="250" fill="url(#glow)"/>
-  <circle cx="256" cy="256" r="190" fill="url(#core)"/>
-  <ellipse cx="190" cy="175" rx="55" ry="40" fill="#ffffff" opacity="0.4"/>
-  <ellipse cx="180" cy="165" rx="22" ry="16" fill="#ffffff" opacity="0.55"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0a1628"/>
+  <path fill="none" stroke="#3ba0ff" stroke-width="100" stroke-linecap="round" stroke-linejoin="round"
+        d="M 390 300
+           C 385 185 300 95 185 100
+           C 85 105 40 195 55 285
+           C 70 370 145 430 235 425
+           C 305 420 350 365 345 300
+           C 340 250 300 215 250 220
+           C 210 224 185 255 190 290
+           C 194 315 215 335 240 332"/>
 </svg>

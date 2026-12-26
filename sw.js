@@ -1,5 +1,5 @@
-/* Akino — always fetch latest */
-const CACHE_NAME = 'akino-v11';
+/* Nexus — always fetch latest */
+const CACHE_NAME = 'nexus-v1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
