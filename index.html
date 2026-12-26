@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060e1c" />
+  <meta name="description" content="Akino — chatbot d’animation SVG" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Akino" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>Akino</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="css/style.css?v=7" />
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+</head>
+<body>
+  <div id="app" class="chat-app">
+    <header class="chat-top">
+      <div class="chat-brand">
+        <img src="" data-akino-avatar class="akino-av" alt="Akino" width="32" height="32" />
+        <span>Akino</span>
+      </div>
+      <div class="chat-top-actions">
+        <button id="btn-import" class="icon-btn" title="Importer un SVG">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" title="Paramètres IA">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+        </button>
+      </div>
+      <input type="file" id="file-input" accept=".svg,image/svg+xml" hidden />
+    </header>
+
+    <div id="chat-messages" class="chat-feed">
+      <div class="chat-msg bot">
+        <div class="chat-avatar">
+          <img src="" data-akino-avatar class="akino-av" alt="Akino" width="36" height="36" />
+        </div>
+        <div class="chat-bubble">
+          Salut, moi c’est <strong>Akino</strong> 👋<br><br>
+          Envoie-moi un SVG (bouton ⬆) ou colle du code, puis dis-moi comment l’animer — rebond anime, fade, rotation…
+        </div>
+      </div>
+    </div>
+
+    <div id="chat-typing" class="chat-typing" hidden>
+      <div class="chat-avatar">
+        <img src="" data-akino-avatar class="akino-av" alt="" width="36" height="36" />
+      </div>
+      <div class="chat-bubble typing-bubble">
+        <svg class="typing-dots" viewBox="0 0 40 16" width="40" height="16">
+          <circle class="dot d1" cx="8" cy="8" r="3.5" fill="currentColor"/>
+          <circle class="dot d2" cx="20" cy="8" r="3.5" fill="currentColor"/>
+          <circle class="dot d3" cx="32" cy="8" r="3.5" fill="currentColor"/>
+        </svg>
+      </div>
+    </div>
+
+    <div id="svg-chip" class="svg-chip" hidden>
+      <span id="svg-chip-name">SVG chargé</span>
+      <button id="svg-chip-clear" title="Retirer">×</button>
+    </div>
+
+    <footer class="chat-composer">
+      <textarea id="ai-prompt" rows="1" placeholder="Décris l’animation…" autocomplete="off"></textarea>
+      <button id="btn-generate" class="send-btn" disabled title="Envoyer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </footer>
+  </div>
+
+  <div id="svg-stage" class="offscreen-stage" aria-hidden="true"></div>
+  <textarea id="svg-paste" hidden></textarea>
+  <textarea id="gsap-code" hidden></textarea>
+  <input type="checkbox" id="include-png" hidden />
+  <span id="target-layer" hidden>Scène entière</span>
+  <span id="status-text" hidden></span>
+  <span id="project-name" hidden></span>
+  <span id="svg-info" hidden></span>
+  <span id="layer-count" hidden>0</span>
+  <ul id="layers-list" hidden></ul>
+  <div id="ai-status" hidden></div>
+  <button id="btn-play" hidden></button>
+  <button id="btn-restart" hidden></button>
+  <button id="btn-loop" hidden></button>
+  <button id="btn-capture" hidden></button>
+  <button id="btn-export" hidden></button>
+  <button id="btn-clean-svg" hidden></button>
+  <button id="btn-load-paste" hidden></button>
+  <button id="btn-apply-code" hidden></button>
+  <button id="btn-clear-code" hidden></button>
+  <button id="btn-browse" hidden></button>
+  <div id="drop-zone" hidden></div>
+  <input id="scrubber" type="range" hidden />
+  <select id="speed" hidden><option value="1" selected>1</option></select>
+  <span id="time-current" hidden></span>
+  <span id="time-total" hidden></span>
+  <span id="icon-play" hidden></span>
+  <span id="icon-pause" hidden></span>
+
+  <div id="modal-settings" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Paramètres IA</h3>
+        <button class="btn-icon modal-close" title="Fermer">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="provider-tabs">
+          <button class="provider-tab active" data-provider="gemini">Gemini</button>
+          <button class="provider-tab" data-provider="local">Local</button>
+        </div>
+        <div id="provider-gemini" class="provider-panel active">
+          <div class="field-group">
+            <label for="gemini-key">Clé API Gemini</label>
+            <input type="password" id="gemini-key" placeholder="AIza..." autocomplete="off" />
+          </div>
+          <div class="field-group">
+            <label for="gemini-model">Modèle</label>
+            <input type="text" id="gemini-model" value="gemini-2.0-flash" />
+          </div>
+        </div>
+        <div id="provider-local" class="provider-panel">
+          <div class="field-group">
+            <label for="local-url">URL locale</label>
+            <input type="text" id="local-url" value="http://localhost:11434/v1/chat/completions" />
+          </div>
+          <div class="field-group">
+            <label for="local-model">Modèle</label>
+            <input type="text" id="local-model" value="gemma2:9b" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-settings" class="btn btn-primary">Enregistrer</button>
+        <button class="btn btn-ghost modal-close">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/avatar.js?v=7"></script>
+  <script type="module" src="js/app.js?v=7"></script>
+  <script>
+    document.querySelectorAll('[data-akino-avatar]').forEach((img) => {
+      if (window.AKINO_AVATAR) img.src = window.AKINO_AVATAR;
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js?v=7');
+          reg.update().catch(() => {});
+          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) window.location.reload();
+            });
+          });
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (refreshing) return;
+            refreshing = true;
+            window.location.reload();
+          });
+        } catch (e) { console.warn(e); }
+      });
+    }
+  </script>
+</body>
+</html>
