@@ -3,25 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#060e1c" />
-  <meta name="description" content="Akino — chatbot d’animation SVG" />
+  <meta name="theme-color" content="#0a1628" />
+  <meta name="description" content="Nexus — chatbot d’animation SVG" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Akino" />
+  <meta name="apple-mobile-web-app-title" content="Nexus" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <title>Akino</title>
+  <title>Nexus</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=20" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 </head>
 <body>
   <div id="app" class="chat-app">
     <header class="chat-top">
       <div class="chat-brand">
-        <img src="icons/icon.svg" data-akino-avatar class="akino-av" alt="Akino" width="32" height="32" />
-        <span>Akino</span>
+        <img src="icons/icon.svg" data-nexus-avatar class="nexus-av" alt="Nexus" width="32" height="32" />
+        <span>Nexus</span>
       </div>
       <div class="chat-top-actions">
         <button id="btn-import" class="icon-btn" title="Importer un SVG">
@@ -43,10 +43,10 @@
     <div id="chat-messages" class="chat-feed">
       <div class="chat-msg bot">
         <div class="chat-avatar">
-          <img src="icons/icon.svg" data-akino-avatar class="akino-av" alt="Akino" width="36" height="36" />
+          <img src="icons/icon.svg" data-nexus-avatar class="nexus-av" alt="Nexus" width="36" height="36" />
         </div>
         <div class="chat-bubble">
-          Salut, moi c’est <strong>Akino</strong> 👋<br><br>
+          Salut, moi c’est <strong>Nexus</strong> 👋<br><br>
           Envoie-moi un SVG (bouton ⬆) ou colle du code, puis dis-moi comment l’animer — rebond anime, fade, rotation…
         </div>
       </div>
@@ -54,7 +54,7 @@
 
     <div id="chat-typing" class="chat-typing" hidden>
       <div class="chat-avatar">
-        <img src="icons/icon.svg" data-akino-avatar class="akino-av" alt="" width="36" height="36" />
+        <img src="icons/icon.svg" data-nexus-avatar class="nexus-av" alt="" width="36" height="36" />
       </div>
       <div class="chat-bubble typing-bubble">
         <svg class="typing-dots" viewBox="0 0 40 16" width="40" height="16">
@@ -150,18 +150,19 @@
     </div>
   </div>
 
-  <script src="js/avatar.js?v=18"></script>
-  <script type="module" src="js/app.js?v=18"></script>
+  <script src="js/avatar.js?v=20"></script>
+  <script type="module" src="js/app.js?v=20"></script>
   <script>
-    if (window.AKINO_AVATAR) {
-      document.querySelectorAll('[data-akino-avatar]').forEach((img) => {
-        img.src = window.AKINO_AVATAR;
+    if (window.NEXUS_AVATAR || window.AKINO_AVATAR) {
+      const src = window.NEXUS_AVATAR || window.AKINO_AVATAR;
+      document.querySelectorAll('[data-nexus-avatar], [data-akino-avatar]').forEach((img) => {
+        img.src = src;
       });
     }
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./sw.js?v=18');
+          const reg = await navigator.serviceWorker.register('./sw.js?v=20');
           reg.update().catch(() => {});
           let refreshing = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {
