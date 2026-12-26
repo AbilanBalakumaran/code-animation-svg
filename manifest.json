@@ -22,5 +22,9 @@
       "purpose": "maskable"
     }
   ],
-  "categories": ["design", "entertainment", "utilities"]
+  "categories": [
+    "design",
+    "entertainment",
+    "utilities"
+  ]
 }
