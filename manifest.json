@@ -1,7 +1,7 @@
 {
-  "name": "SVG Anime Chat",
-  "short_name": "SVG Anime",
-  "description": "Chatbot d'animation SVG — décris, génère, vois le résultat animé",
+  "name": "Akino",
+  "short_name": "Akino",
+  "description": "Akino — chatbot d’animation SVG, style anime",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
@@ -22,5 +22,5 @@
       "purpose": "maskable"
     }
   ],
-  "categories": ["design", "developer", "entertainment"]
+  "categories": ["design", "entertainment", "utilities"]
 }

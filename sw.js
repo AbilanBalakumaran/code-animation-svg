@@ -1,5 +1,5 @@
-/* SVG Anime Chat — always fetch latest */
-const CACHE_NAME = 'sms-v6';
+/* Akino — always fetch latest */
+const CACHE_NAME = 'akino-v7';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
