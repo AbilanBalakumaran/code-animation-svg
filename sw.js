@@ -1,5 +1,5 @@
 /* SVG Motion Studio — Service Worker (app-shell offline cache) */
-const CACHE_NAME = 'sms-v1';
+const CACHE_NAME = 'sms-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +32,23 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Network-first for HTML/CSS/JS so updates appear quickly
+  if (request.destination === 'document' || request.destination === 'script' || request.destination === 'style' ||
+      url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
     return;
   }
 
