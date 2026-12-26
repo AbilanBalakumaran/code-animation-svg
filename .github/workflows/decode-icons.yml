@@ -1,0 +1,36 @@
+name: Decode PWA icons
+on:
+  push:
+    paths:
+      - 'icons/*.b64'
+      - '.github/workflows/decode-icons.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode PNG icons
+        run: |
+          python3 << 'PY'
+          import base64, pathlib
+          for name in ["apple-touch-icon", "icon-192"]:
+              b64 = pathlib.Path(f"icons/{name}.b64").read_text().strip()
+              raw = base64.b64decode(b64)
+              pathlib.Path(f"icons/{name}.png").write_bytes(raw)
+              print(name, len(raw), raw[:4])
+          pathlib.Path("icons/icon-512.png").write_bytes(
+              pathlib.Path("icons/icon-192.png").read_bytes()
+          )
+          PY
+      - name: Commit icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add icons/*.png
+          git diff --staged --quiet || git commit -m "Add PWA PNG icons for iOS"
+          git push
