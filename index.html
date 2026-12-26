@@ -11,16 +11,16 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>Nexus</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=22" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=22" />
-  <link rel="stylesheet" href="css/style.css?v=22" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=30" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=30" />
+  <link rel="stylesheet" href="css/style.css?v=30" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 </head>
 <body>
   <div id="app" class="chat-app">
     <header class="chat-top">
       <div class="chat-brand">
-        <img src="icons/icon.svg" data-nexus-avatar class="nexus-av" alt="Nexus" width="32" height="32" />
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEX///8En/wQGVNAAAAAzklEQVR42q3RMU4DUQwE0LdOxKaDMhXJETgB5GbkZuxRUlBAlzKJvjIUfxFCggpcjcajscceolf5MziDJMYkxdmlt96kgwM7JNgkJThSrp8+DSfK6cv59tAoRw/rmdndQCbJIimGWTwV+++LLWew/3H5JWJMxrwUZDUzbZOngrZNF79PlH1z77qbfZriipOym/Nk8pxMKVsTEznY5DpEjsa0IYWL1yInHo2RBmOqT1upHutOD2VLMvUDJkeGRNIYk2LBur/gIMnwj8/9BXwAsF9pIREod/4AAAAASUVORK5CYII=" data-nexus-avatar class="nexus-av" alt="Nexus" width="32" height="32" />
         <span>Nexus</span>
       </div>
       <div class="chat-top-actions">
@@ -43,7 +43,7 @@
     <div id="chat-messages" class="chat-feed">
       <div class="chat-msg bot">
         <div class="chat-avatar">
-          <img src="icons/icon.svg" data-nexus-avatar class="nexus-av" alt="Nexus" width="36" height="36" />
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEX///8En/wQGVNAAAAAzklEQVR42q3RMU4DUQwE0LdOxKaDMhXJETgB5GbkZuxRUlBAlzKJvjIUfxFCggpcjcajscceolf5MziDJMYkxdmlt96kgwM7JNgkJThSrp8+DSfK6cv59tAoRw/rmdndQCbJIimGWTwV+++LLWew/3H5JWJMxrwUZDUzbZOngrZNF79PlH1z77qbfZriipOym/Nk8pxMKVsTEznY5DpEjsa0IYWL1yInHo2RBmOqT1upHutOD2VLMvUDJkeGRNIYk2LBur/gIMnwj8/9BXwAsF9pIREod/4AAAAASUVORK5CYII=" data-nexus-avatar class="nexus-av" alt="Nexus" width="36" height="36" />
         </div>
         <div class="chat-bubble">
           Salut, moi c’est <strong>Nexus</strong> 👋<br><br>
@@ -54,7 +54,7 @@
 
     <div id="chat-typing" class="chat-typing" hidden>
       <div class="chat-avatar">
-        <img src="icons/icon.svg" data-nexus-avatar class="nexus-av" alt="" width="36" height="36" />
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEX///8En/wQGVNAAAAAzklEQVR42q3RMU4DUQwE0LdOxKaDMhXJETgB5GbkZuxRUlBAlzKJvjIUfxFCggpcjcajscceolf5MziDJMYkxdmlt96kgwM7JNgkJThSrp8+DSfK6cv59tAoRw/rmdndQCbJIimGWTwV+++LLWew/3H5JWJMxrwUZDUzbZOngrZNF79PlH1z77qbfZriipOym/Nk8pxMKVsTEznY5DpEjsa0IYWL1yInHo2RBmOqT1upHutOD2VLMvUDJkeGRNIYk2LBur/gIMnwj8/9BXwAsF9pIREod/4AAAAASUVORK5CYII=" data-nexus-avatar class="nexus-av" alt="" width="36" height="36" />
       </div>
       <div class="chat-bubble typing-bubble">
         <svg class="typing-dots" viewBox="0 0 40 16" width="40" height="16">
@@ -150,8 +150,8 @@
     </div>
   </div>
 
-  <script src="js/avatar.js?v=22"></script>
-  <script type="module" src="js/app.js?v=22"></script>
+  <script src="js/avatar.js?v=30"></script>
+  <script type="module" src="js/app.js?v=30"></script>
   <script>
     if (window.NEXUS_AVATAR || window.AKINO_AVATAR) {
       const src = window.NEXUS_AVATAR || window.AKINO_AVATAR;
@@ -162,7 +162,7 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./sw.js?v=22');
+          const reg = await navigator.serviceWorker.register('./sw.js?v=30');
           reg.update().catch(() => {});
           let refreshing = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {
