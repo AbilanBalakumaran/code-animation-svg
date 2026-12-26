@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 </head>
 <body>
@@ -150,23 +150,18 @@
     </div>
   </div>
 
-  <script src="js/avatar-p0.js?v=9"></script>
-  <script src="js/avatar-p1.js?v=9"></script>
-  <script src="js/avatar-p2.js?v=9"></script>
-  <script src="js/avatar-p3.js?v=9"></script>
-  <script src="js/avatar-p4.js?v=9"></script>
-  <script src="js/avatar.js?v=9"></script>
-  <script type="module" src="js/app.js?v=9"></script>
+  <script src="js/avatar.js?v=10"></script>
+  <script type="module" src="js/app.js?v=10"></script>
   <script>
-    document.querySelectorAll('[data-akino-avatar]').forEach((img) => {
-      if (window.AKINO_AVATAR && window.AKINO_AVATAR.indexOf('base64,') > -1 && window.AKINO_AVATAR.length > 100) {
+    if (window.AKINO_AVATAR) {
+      document.querySelectorAll('[data-akino-avatar]').forEach((img) => {
         img.src = window.AKINO_AVATAR;
-      }
-    });
+      });
+    }
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./sw.js?v=9');
+          const reg = await navigator.serviceWorker.register('./sw.js?v=10');
           reg.update().catch(() => {});
           let refreshing = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {
