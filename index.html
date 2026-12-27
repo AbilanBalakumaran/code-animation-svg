@@ -3,82 +3,132 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a121c" />
-  <meta name="description" content="Nexus — chatbot d’animation SVG" />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="description" content="Nexus — assistant de création d’animations SVG" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Nexus" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <title>Nexus</title>
+  <title>Nexus — animation SVG</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=31" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=31" />
-  <link rel="stylesheet" href="css/style.css?v=31" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=32" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=32" />
+  <link rel="stylesheet" href="css/style.css?v=32" />
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 </head>
 <body>
-  <div id="app" class="chat-app">
-    <header class="chat-top">
-      <div class="chat-brand">
-        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEX///8En/wQGVNAAAAAzklEQVR42q3RMU4DUQwE0LdOxKaDMhXJETgB5GbkZuxRUlBAlzKJvjIUfxFCggpcjcajscceolf5MziDJMYkxdmlt96kgwM7JNgkJThSrp8+DSfK6cv59tAoRw/rmdndQCbJIimGWTwV+++LLWew/3H5JWJMxrwUZDUzbZOngrZNF79PlH1z77qbfZriipOym/Nk8pxMKVsTEznY5DpEjsa0IYWL1yInHo2RBmOqT1upHutOD2VLMvUDJkeGRNIYk2LBur/gIMnwj8/9BXwAsF9pIREod/4AAAAASUVORK5CYII=" data-nexus-avatar class="nexus-av" alt="Nexus" width="32" height="32" />
-        <span>Nexus</span>
-      </div>
-      <div class="chat-top-actions">
-        <button id="btn-import" class="icon-btn" title="Importer un SVG">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-        </button>
-        <button id="btn-settings" class="icon-btn" title="Paramètres IA">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-          </svg>
+  <div id="app" class="chat-app" data-theme="light">
+    <aside id="app-sidebar" class="sidebar" aria-label="Navigation principale">
+      <div class="sidebar-brand-row">
+        <a class="brand-lockup" href="./index.html" aria-label="Nexus, accueil">
+          <img src="icons/icon.svg" class="brand-logo" alt="" width="32" height="32" />
+          <span class="brand-name">Nexus</span>
+        </a>
+        <button id="btn-sidebar-toggle" class="icon-btn sidebar-collapse" type="button" aria-label="Replier la barre latérale" aria-expanded="true" title="Replier la barre latérale">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 9l-3 3 3 3"/></svg>
         </button>
       </div>
-      <input type="file" id="file-input" accept=".svg,image/svg+xml" hidden />
-    </header>
 
-    <div id="chat-messages" class="chat-feed">
-      <div class="chat-msg bot">
-        <div class="chat-avatar">
-          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEX///8En/wQGVNAAAAAzklEQVR42q3RMU4DUQwE0LdOxKaDMhXJETgB5GbkZuxRUlBAlzKJvjIUfxFCggpcjcajscceolf5MziDJMYkxdmlt96kgwM7JNgkJThSrp8+DSfK6cv59tAoRw/rmdndQCbJIimGWTwV+++LLWew/3H5JWJMxrwUZDUzbZOngrZNF79PlH1z77qbfZriipOym/Nk8pxMKVsTEznY5DpEjsa0IYWL1yInHo2RBmOqT1upHutOD2VLMvUDJkeGRNIYk2LBur/gIMnwj8/9BXwAsF9pIREod/4AAAAASUVORK5CYII=" data-nexus-avatar class="nexus-av" alt="Nexus" width="36" height="36" />
-        </div>
-        <div class="chat-bubble">
-          Salut, moi c’est <strong>Nexus</strong> 👋<br><br>
-          Envoie-moi un SVG (bouton ⬆) ou colle du code, puis dis-moi comment l’animer — rebond anime, fade, rotation…
-        </div>
-      </div>
-    </div>
-
-    <div id="chat-typing" class="chat-typing" hidden>
-      <div class="chat-avatar">
-        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEX///8En/wQGVNAAAAAzklEQVR42q3RMU4DUQwE0LdOxKaDMhXJETgB5GbkZuxRUlBAlzKJvjIUfxFCggpcjcajscceolf5MziDJMYkxdmlt96kgwM7JNgkJThSrp8+DSfK6cv59tAoRw/rmdndQCbJIimGWTwV+++LLWew/3H5JWJMxrwUZDUzbZOngrZNF79PlH1z77qbfZriipOym/Nk8pxMKVsTEznY5DpEjsa0IYWL1yInHo2RBmOqT1upHutOD2VLMvUDJkeGRNIYk2LBur/gIMnwj8/9BXwAsF9pIREod/4AAAAASUVORK5CYII=" data-nexus-avatar class="nexus-av" alt="" width="36" height="36" />
-      </div>
-      <div class="chat-bubble typing-bubble">
-        <svg class="typing-dots" viewBox="0 0 40 16" width="40" height="16">
-          <circle class="dot d1" cx="8" cy="8" r="3.5" fill="currentColor"/>
-          <circle class="dot d2" cx="20" cy="8" r="3.5" fill="currentColor"/>
-          <circle class="dot d3" cx="32" cy="8" r="3.5" fill="currentColor"/>
-        </svg>
-      </div>
-    </div>
-
-    <div id="svg-chip" class="svg-chip" hidden>
-      <span id="svg-chip-name">SVG chargé</span>
-      <button id="svg-chip-clear" title="Retirer">×</button>
-    </div>
-
-    <footer class="chat-composer">
-      <textarea id="ai-prompt" rows="1" placeholder="Décris l’animation…" autocomplete="off"></textarea>
-      <button id="btn-generate" class="send-btn" disabled title="Envoyer">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <line x1="22" y1="2" x2="11" y2="13"/>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-        </svg>
+      <button id="btn-new-chat" class="new-chat-btn" type="button">
+        <span class="new-chat-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span class="sidebar-label">Nouvelle discussion</span>
       </button>
-    </footer>
+
+      <nav class="sidebar-nav" aria-label="Outils">
+        <button id="btn-import-side" class="nav-item" type="button" aria-label="Importer un SVG">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>
+          <span class="sidebar-label">Importer un SVG</span>
+        </button>
+        <button id="btn-settings" class="nav-item" type="button" aria-label="Paramètres de l’assistant">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.7Z" transform="translate(-1 -1)"/></svg>
+          <span class="sidebar-label">Paramètres IA</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+      <p class="sidebar-storage-note sidebar-label">Les discussions ne sont pas enregistrées.</p>
+      <div class="sidebar-account">
+        <span class="account-avatar" aria-hidden="true">AB</span>
+        <span class="account-details sidebar-label"><strong>Abilan Balakumaran</strong><small>Préférences d’affichage</small></span>
+        <button id="btn-theme" class="icon-btn theme-toggle" type="button" aria-label="Thème : système. Changer le thème" title="Thème : système">
+          <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Fermer le menu" hidden></button>
+
+    <main class="chat-main">
+      <header class="chat-topbar">
+        <button id="btn-mobile-menu" class="icon-btn mobile-menu-btn" type="button" aria-label="Ouvrir la navigation" aria-expanded="false" title="Ouvrir la navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="conversation-heading">
+          <img src="icons/icon.svg" alt="" width="24" height="24" />
+          <span>Nexus</span>
+          <span class="heading-context">· Animation SVG</span>
+        </div>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <section class="chat-area" aria-label="Conversation">
+        <div id="chat-messages" class="chat-feed" role="log" aria-live="polite" aria-relevant="additions text">
+          <section id="empty-state" class="empty-state" aria-labelledby="welcome-greeting">
+            <div class="welcome-mark"><img src="icons/icon.svg" alt="" width="48" height="48" /></div>
+            <h1 id="welcome-greeting">Bonsoir, Abilan</h1>
+            <p class="welcome-copy">Donne vie à tes illustrations SVG, une animation à la fois.</p>
+            <div class="suggestions" aria-label="Suggestions de prompt">
+              <button class="suggestion" type="button" data-prompt="Fais rebondir doucement les éléments principaux de mon SVG.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c2.2-2.4 3.8-2.4 6 0s3.8 2.4 6 0 3.8-2.4 4-2.5M4 11c2.2-2.4 3.8-2.4 6 0s3.8 2.4 6 0 3.8-2.4 4-2.5"/></svg><span>Créer un rebond</span>
+              </button>
+              <button class="suggestion" type="button" data-prompt="Anime mon SVG avec une apparition fluide et élégante.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg><span>Apparition fluide</span>
+              </button>
+              <button class="suggestion" type="button" data-prompt="Fais tourner doucement l’élément principal, en boucle.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></svg><span>Rotation en boucle</span>
+              </button>
+              <button class="suggestion" type="button" data-prompt="Propose une animation subtile qui met en valeur mon illustration.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z"/></svg><span>Surprends-moi</span>
+              </button>
+            </div>
+            <p class="welcome-hint">Commence par importer un fichier SVG ou coller son code.</p>
+          </section>
+          <div id="chat-typing" class="chat-typing" hidden aria-label="Nexus prépare une animation">
+            <img src="icons/icon.svg" alt="" width="22" height="22" />
+            <span>Nexus réfléchit…</span>
+            <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+        </div>
+
+        <button id="btn-scroll-bottom" class="scroll-bottom" type="button" aria-label="Aller au dernier message" title="Aller au dernier message" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+
+        <div id="svg-chip" class="svg-chip" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+          <span id="svg-chip-name">SVG chargé</span>
+          <button id="svg-chip-clear" type="button" aria-label="Retirer le SVG chargé" title="Retirer">×</button>
+        </div>
+
+        <footer class="composer-area">
+          <div class="composer-card">
+            <textarea id="ai-prompt" rows="1" placeholder="Comment puis-je vous aider ?" autocomplete="off" aria-label="Décris l’animation SVG souhaitée"></textarea>
+            <div class="composer-controls">
+              <button id="btn-import" class="icon-btn attach-btn" type="button" aria-label="Importer un fichier SVG" title="Importer un fichier SVG">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <span class="composer-file-hint">SVG uniquement</span>
+              <span class="composer-spacer"></span>
+              <button id="btn-generate" class="send-btn" type="button" disabled aria-label="Envoyer le message" title="Envoyer">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="composer-disclaimer">Nexus peut se tromper. Vérifie le code d’animation généré.</p>
+        </footer>
+      </section>
+    </main>
+    <input type="file" id="file-input" accept=".svg,image/svg+xml" hidden />
   </div>
 
   <div id="svg-stage" class="offscreen-stage" aria-hidden="true"></div>
@@ -111,21 +161,21 @@
   <span id="icon-pause" hidden></span>
 
   <div id="modal-settings" class="modal" hidden>
-    <div class="modal-backdrop"></div>
-    <div class="modal-dialog">
+    <button class="modal-backdrop" type="button" aria-label="Fermer les paramètres"></button>
+    <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="modal-header">
-        <h3>Paramètres IA</h3>
-        <button class="btn-icon modal-close" title="Fermer">✕</button>
+        <div><span class="modal-eyebrow">Nexus</span><h2 id="settings-title">Paramètres IA</h2></div>
+        <button class="btn-icon modal-close" type="button" aria-label="Fermer" title="Fermer">×</button>
       </div>
       <div class="modal-body">
-        <div class="provider-tabs">
-          <button class="provider-tab active" data-provider="gemini">Gemini</button>
-          <button class="provider-tab" data-provider="local">Local</button>
+        <div class="provider-tabs" role="tablist" aria-label="Fournisseur IA">
+          <button class="provider-tab active" type="button" role="tab" aria-selected="true" data-provider="gemini">Gemini</button>
+          <button class="provider-tab" type="button" role="tab" aria-selected="false" data-provider="local">Local</button>
         </div>
         <div id="provider-gemini" class="provider-panel active">
           <div class="field-group">
             <label for="gemini-key">Clé API Gemini</label>
-            <input type="password" id="gemini-key" placeholder="AIza..." autocomplete="off" />
+            <input type="password" id="gemini-key" placeholder="AIza…" autocomplete="off" />
           </div>
           <div class="field-group">
             <label for="gemini-model">Modèle</label>
@@ -144,25 +194,19 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btn-save-settings" class="btn btn-primary">Enregistrer</button>
-        <button class="btn btn-ghost modal-close">Annuler</button>
+        <button id="btn-save-settings" class="btn btn-primary" type="button">Enregistrer</button>
+        <button class="btn btn-ghost modal-close" type="button">Annuler</button>
       </div>
-    </div>
+    </section>
   </div>
 
-  <script src="js/avatar.js?v=31"></script>
-  <script type="module" src="js/app.js?v=31"></script>
+  <script src="js/avatar.js?v=32"></script>
+  <script type="module" src="js/app.js?v=32"></script>
   <script>
-    if (window.NEXUS_AVATAR || window.AKINO_AVATAR) {
-      const src = window.NEXUS_AVATAR || window.AKINO_AVATAR;
-      document.querySelectorAll('[data-nexus-avatar], [data-akino-avatar]').forEach((img) => {
-        img.src = src;
-      });
-    }
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./sw.js?v=31');
+          const reg = await navigator.serviceWorker.register('./sw.js?v=32');
           reg.update().catch(() => {});
           let refreshing = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {

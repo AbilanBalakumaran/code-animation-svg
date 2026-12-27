@@ -1,6 +1,4 @@
-/**
- * Akino — full-screen SVG animation chatbot
- */
+/* Nexus — interface du studio d’animation SVG */
 import { cleanSVG, captureSVGToPNG, buildStandaloneHTML, downloadFile } from './exporter.js';
 import { loadSettings, saveSettings, generateAnimation } from './ai.js';
 
@@ -15,22 +13,34 @@ const state = {
   duration: 0,
   lastPNG: null,
   projectName: '',
+  requestSequence: 0,
+  isGenerating: false,
+  shouldAutoScroll: true,
 };
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
+const app = $('#app');
 const fileInput = $('#file-input');
 const btnImport = $('#btn-import');
+const btnImportSide = $('#btn-import-side');
 const btnSettings = $('#btn-settings');
-const aiPrompt = $('#ai-prompt');
 const btnGenerate = $('#btn-generate');
+const btnNewChat = $('#btn-new-chat');
+const btnSidebarToggle = $('#btn-sidebar-toggle');
+const btnMobileMenu = $('#btn-mobile-menu');
+const sidebarBackdrop = $('#sidebar-backdrop');
+const btnTheme = $('#btn-theme');
+const btnScrollBottom = $('#btn-scroll-bottom');
+const aiPrompt = $('#ai-prompt');
 const svgStage = $('#svg-stage');
 const svgChip = $('#svg-chip');
 const svgChipName = $('#svg-chip-name');
 const svgChipClear = $('#svg-chip-clear');
 const modalSettings = $('#modal-settings');
 const includePng = $('#include-png');
+const chatFeed = $('#chat-messages');
 
 function setStatus() {}
 function formatTime(s) { return (s || 0).toFixed(2) + 's'; }
@@ -39,25 +49,36 @@ const chatMessages = () => document.getElementById('chat-messages');
 const chatTyping = () => document.getElementById('chat-typing');
 
 function escapeChat(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function updateScrollButton() {
+  if (!chatFeed || !btnScrollBottom) return;
+  const distance = chatFeed.scrollHeight - chatFeed.scrollTop - chatFeed.clientHeight;
+  const hasMessages = !!chatFeed.querySelector('.chat-msg');
+  btnScrollBottom.hidden = !hasMessages || distance < 180;
+  state.shouldAutoScroll = distance < 110;
+}
+
+function scrollToLatest(behavior = 'smooth') {
+  if (!chatFeed) return;
+  state.shouldAutoScroll = true;
+  chatFeed.scrollTo({ top: chatFeed.scrollHeight, behavior });
+  updateScrollButton();
 }
 
 function appendChat(role, html) {
   const box = chatMessages();
   if (!box) return null;
+  const emptyState = $('#empty-state');
+  if (emptyState) emptyState.hidden = true;
+  aiPrompt.placeholder = 'Répondre…';
   const div = document.createElement('div');
   div.className = `chat-msg ${role}`;
-  if (role === 'bot') {
-    div.innerHTML = `
-      <div class="chat-avatar">
-        <img src="${window.AKINO_AVATAR || 'icons/icon.svg'}" alt="Akino" width="36" height="36" />
-      </div>
-      <div class="chat-bubble">${html}</div>`;
-  } else {
-    div.innerHTML = `<div class="chat-bubble">${html}</div>`;
-  }
+  div.innerHTML = `<div class="chat-bubble">${html}</div>`;
   box.appendChild(div);
-  box.scrollTop = box.scrollHeight;
+  if (state.shouldAutoScroll) requestAnimationFrame(() => scrollToLatest('smooth'));
+  updateScrollButton();
   return div;
 }
 
@@ -65,10 +86,13 @@ function showTyping(on) {
   const el = chatTyping();
   if (!el) return;
   el.hidden = !on;
-  if (on) {
-    const box = chatMessages();
-    if (box) box.scrollTop = box.scrollHeight;
-  }
+  if (on && state.shouldAutoScroll) requestAnimationFrame(() => scrollToLatest('smooth'));
+  updateScrollButton();
+}
+
+function syncSendButton() {
+  if (!btnGenerate) return;
+  btnGenerate.disabled = state.isGenerating || !state.svgElement || !aiPrompt.value.trim();
 }
 
 function parseLayers(svgEl) {
@@ -144,22 +168,19 @@ function loadSVG(raw, name = '') {
   svgChipName.textContent = state.projectName.length > 28
     ? state.projectName.slice(0, 25) + '…'
     : state.projectName;
-  btnGenerate.disabled = false;
+  syncSendButton();
 
   const clone = imported.cloneNode(true);
   clone.removeAttribute('width');
   clone.removeAttribute('height');
   clone.style.maxWidth = '100%';
   clone.style.maxHeight = '180px';
-  appendChat('bot', `
-    SVG chargé : <strong>${escapeChat(state.projectName)}</strong>
-    (${state.layers.length} calque${state.layers.length > 1 ? 's' : ''})<br>
-    <div class="svg-preview"></div>
-    Dis-moi comment tu veux l'animer.
-  `);
+  appendChat('bot', `SVG chargé : <strong>${escapeChat(state.projectName)}</strong> (${state.layers.length} calque${state.layers.length > 1 ? 's' : ''})<br>Dis-moi comment tu veux l'animer.`);
   const last = chatMessages().lastElementChild;
-  const preview = last?.querySelector('.svg-preview');
-  if (preview) preview.appendChild(clone);
+  const preview = document.createElement('div');
+  preview.className = 'svg-preview';
+  preview.appendChild(clone);
+  last?.querySelector('.chat-bubble')?.appendChild(preview);
 }
 
 function appendAnimatedPreview(code) {
@@ -184,11 +205,11 @@ function appendAnimatedPreview(code) {
   const actions = document.createElement('div');
   actions.className = 'preview-actions';
   actions.innerHTML = `
-    <button type="button" data-act="replay">▶ Rejouer</button>
+    <button type="button" data-act="replay">Rejouer</button>
     <button type="button" data-act="code">Voir le code</button>
   `;
 
-  const msg = appendChat('bot', `Voici l'animation ✨`);
+  const msg = appendChat('bot', 'Voici l’animation générée.');
   const bubble = msg.querySelector('.chat-bubble');
   bubble.appendChild(wrap);
   bubble.appendChild(actions);
@@ -212,7 +233,10 @@ function appendAnimatedPreview(code) {
     const act = e.target.closest('button')?.dataset.act;
     if (act === 'replay' && localTl) localTl.restart();
     if (act === 'code') {
-      appendChat('bot', `<pre style="white-space:pre-wrap;font-size:11px;max-height:160px;overflow:auto">${escapeChat(code)}</pre>`);
+      const pre = document.createElement('pre');
+      pre.textContent = code;
+      appendChat('bot', 'Code GSAP');
+      chatMessages().lastElementChild.querySelector('.chat-bubble').appendChild(pre);
     }
   });
 
@@ -221,18 +245,14 @@ function appendAnimatedPreview(code) {
 
 async function handleGenerate() {
   const prompt = aiPrompt.value.trim();
-  if (!prompt) return;
-
-  if (!state.svgElement) {
-    appendChat('user', escapeChat(prompt));
-    aiPrompt.value = '';
-    appendChat('bot', 'Importe d\'abord un SVG avec le bouton ⬆ en haut, puis redemande-moi.');
-    return;
-  }
+  if (!prompt || !state.svgElement || state.isGenerating) return;
 
   appendChat('user', escapeChat(prompt));
   aiPrompt.value = '';
-  btnGenerate.disabled = true;
+  aiPrompt.style.height = 'auto';
+  state.isGenerating = true;
+  syncSendButton();
+  const requestId = ++state.requestSequence;
   showTyping(true);
 
   try {
@@ -244,15 +264,21 @@ async function handleGenerate() {
       imageDataUrl: null,
       onStatus: () => {},
     });
+    if (requestId !== state.requestSequence) return;
     showTyping(false);
     appendAnimatedPreview(code);
   } catch (err) {
+    if (requestId !== state.requestSequence) return;
     console.error(err);
     showTyping(false);
     appendChat('bot', `Erreur : ${escapeChat(err.message || 'IA indisponible')}`);
   } finally {
-    btnGenerate.disabled = !state.svgElement;
-    aiPrompt.focus();
+    if (requestId === state.requestSequence) {
+      state.isGenerating = false;
+      showTyping(false);
+      syncSendButton();
+      aiPrompt.focus();
+    }
   }
 }
 
@@ -263,15 +289,21 @@ function openSettings() {
   $('#local-url').value = s.localUrl;
   $('#local-model').value = s.localModel;
   $$('.provider-tab').forEach((t) => {
-    t.classList.toggle('active', t.dataset.provider === s.provider);
+    const active = t.dataset.provider === s.provider;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
   });
   $$('.provider-panel').forEach((p) => {
     p.classList.toggle('active', p.id === `provider-${s.provider}`);
   });
   modalSettings.hidden = false;
+  $('.modal-close')?.focus();
 }
 
-function closeSettings() { modalSettings.hidden = true; }
+function closeSettings() {
+  modalSettings.hidden = true;
+  btnSettings?.focus();
+}
 
 function saveSettingsFromUI() {
   const provider = document.querySelector('.provider-tab.active')?.dataset.provider || 'gemini';
@@ -286,8 +318,86 @@ function saveSettingsFromUI() {
   appendChat('bot', 'Paramètres enregistrés.');
 }
 
+const THEME_KEY = 'nexus_theme_preference';
+const SIDEBAR_KEY = 'nexus_sidebar_collapsed';
+const themeModes = ['system', 'light', 'dark'];
+const themeNames = { system: 'système', light: 'clair', dark: 'sombre' };
+
+function readPreference(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+}
+
+function updateTheme(mode = readPreference(THEME_KEY, 'system')) {
+  if (!themeModes.includes(mode)) mode = 'system';
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+  app.dataset.theme = resolved;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = resolved === 'dark' ? '#1B1F24' : '#F8FAFC';
+  const label = `Thème : ${themeNames[mode]}. Changer le thème`;
+  btnTheme.setAttribute('aria-label', label);
+  btnTheme.title = `Thème : ${themeNames[mode]}`;
+  const path = mode === 'dark'
+    ? '<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>'
+    : mode === 'light'
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'
+      : '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z"/>';
+  btnTheme.innerHTML = `<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+}
+
+function toggleTheme() {
+  const current = readPreference(THEME_KEY, 'system');
+  const next = themeModes[(themeModes.indexOf(current) + 1) % themeModes.length];
+  try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* storage may be unavailable */ }
+  updateTheme(next);
+}
+
+function setSidebarCollapsed(collapsed) {
+  app.classList.toggle('sidebar-collapsed', collapsed);
+  btnSidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+  const label = collapsed ? 'Déployer la barre latérale' : 'Replier la barre latérale';
+  btnSidebarToggle.setAttribute('aria-label', label);
+  btnSidebarToggle.title = label;
+  try { localStorage.setItem(SIDEBAR_KEY, String(collapsed)); } catch (_) { /* storage may be unavailable */ }
+}
+
+function setMobileSidebar(open) {
+  app.classList.toggle('mobile-sidebar-open', open);
+  sidebarBackdrop.hidden = !open;
+  btnMobileMenu.setAttribute('aria-expanded', String(open));
+  btnMobileMenu.setAttribute('aria-label', open ? 'Fermer la navigation' : 'Ouvrir la navigation');
+  btnMobileMenu.title = open ? 'Fermer la navigation' : 'Ouvrir la navigation';
+  if (open) $('#btn-new-chat')?.focus();
+  else btnMobileMenu.focus();
+}
+
+function startNewConversation() {
+  state.requestSequence += 1;
+  state.isGenerating = false;
+  showTyping(false);
+  chatFeed.querySelectorAll('.chat-msg').forEach((message) => message.remove());
+  const emptyState = $('#empty-state');
+  if (emptyState) emptyState.hidden = false;
+  aiPrompt.placeholder = 'Comment puis-je vous aider ?';
+  aiPrompt.value = '';
+  aiPrompt.style.height = 'auto';
+  syncSendButton();
+  state.shouldAutoScroll = true;
+  btnScrollBottom.hidden = true;
+  setMobileSidebar(false);
+  aiPrompt.focus();
+}
+
+function updateGreeting() {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
+  const target = $('#welcome-greeting');
+  if (target) target.textContent = `${greeting}, Abilan`;
+}
+
 function initEvents() {
   btnImport.addEventListener('click', () => fileInput.click());
+  btnImportSide.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (!file) return;
@@ -295,6 +405,7 @@ function initEvents() {
     reader.onload = () => loadSVG(reader.result, file.name);
     reader.readAsText(file);
     fileInput.value = '';
+    setMobileSidebar(false);
   });
 
   svgChipClear.addEventListener('click', () => {
@@ -304,7 +415,7 @@ function initEvents() {
     killTimeline();
     svgStage.innerHTML = '';
     svgChip.hidden = true;
-    btnGenerate.disabled = true;
+    syncSendButton();
   });
 
   btnGenerate.addEventListener('click', handleGenerate);
@@ -316,7 +427,8 @@ function initEvents() {
   });
   aiPrompt.addEventListener('input', () => {
     aiPrompt.style.height = 'auto';
-    aiPrompt.style.height = Math.min(aiPrompt.scrollHeight, 140) + 'px';
+    aiPrompt.style.height = Math.min(aiPrompt.scrollHeight, 200) + 'px';
+    syncSendButton();
   });
 
   btnSettings.addEventListener('click', openSettings);
@@ -325,12 +437,38 @@ function initEvents() {
   $('#btn-save-settings').addEventListener('click', saveSettingsFromUI);
   $$('.provider-tab').forEach((t) => {
     t.addEventListener('click', () => {
-      $$('.provider-tab').forEach((x) => x.classList.remove('active'));
+      $$('.provider-tab').forEach((x) => {
+        x.classList.remove('active');
+        x.setAttribute('aria-selected', 'false');
+      });
       t.classList.add('active');
+      t.setAttribute('aria-selected', 'true');
       $$('.provider-panel').forEach((p) => {
         p.classList.toggle('active', p.id === `provider-${t.dataset.provider}`);
       });
     });
+  });
+
+  btnSidebarToggle.addEventListener('click', () => setSidebarCollapsed(!app.classList.contains('sidebar-collapsed')));
+  btnMobileMenu.addEventListener('click', () => setMobileSidebar(!app.classList.contains('mobile-sidebar-open')));
+  sidebarBackdrop.addEventListener('click', () => setMobileSidebar(false));
+  btnNewChat.addEventListener('click', startNewConversation);
+  btnTheme.addEventListener('click', toggleTheme);
+  btnScrollBottom.addEventListener('click', () => scrollToLatest('smooth'));
+  chatFeed.addEventListener('scroll', updateScrollButton, { passive: true });
+  $$('.suggestion').forEach((button) => {
+    button.addEventListener('click', () => {
+      aiPrompt.value = button.dataset.prompt || '';
+      aiPrompt.dispatchEvent(new Event('input', { bubbles: true }));
+      aiPrompt.focus();
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!modalSettings.hidden) closeSettings();
+      else if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false);
+    }
   });
 
   document.addEventListener('paste', (e) => {
@@ -343,4 +481,12 @@ function initEvents() {
   });
 }
 
+setSidebarCollapsed(readPreference(SIDEBAR_KEY, 'false') === 'true');
+updateTheme();
+updateGreeting();
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (readPreference(THEME_KEY, 'system') === 'system') updateTheme('system');
+  });
+}
 initEvents();
