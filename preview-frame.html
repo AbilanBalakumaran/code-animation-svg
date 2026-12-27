@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}body{display:flex;align-items:center;justify-content:center}#stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}#stage svg{display:block;width:auto;max-width:100%;height:auto;max-height:100%;overflow:visible}</style>
+  <title>Aperçu SVG isolé</title>
+</head>
+<body>
+  <div id="stage" aria-label="Aperçu SVG"></div>
+  <script>
+    (() => {
+      let nonce = null;
+      let timeline = null;
+      let svgRoot = null;
+      const stage = document.getElementById('stage');
+      function send(type, extra = {}) { parent.postMessage({ channel: 'nexus-preview', type, nonce, ...extra }, '*'); }
+      function render(data) {
+        nonce = data.nonce;
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(data.svg, 'image/svg+xml');
+        svgRoot = xml.documentElement;
+        if (!svgRoot || svgRoot.tagName.toLowerCase() !== 'svg' || xml.querySelector('parsererror')) { send('error', { message: 'SVG invalide' }); return; }
+        document.adoptNode(svgRoot);
+        svgRoot.removeAttribute('width');
+        svgRoot.removeAttribute('height');
+        stage.replaceChildren(svgRoot);
+        if (data.code && data.gsapSource) {
+          const engine = document.createElement('script');
+          engine.textContent = data.gsapSource;
+          document.head.append(engine);
+          timeline = window.gsap.timeline({ paused: !data.autoplay, repeat: -1 });
+          try {
+            const run = new Function('tl', 'gsap', 'svgRoot', `"use strict";\n${data.code}`);
+            run(timeline, window.gsap, svgRoot);
+            if (data.autoplay) timeline.play(0);
+          } catch (error) { timeline.kill(); timeline = null; send('error', { message: String(error?.message || error) }); return; }
+        }
+        send('ready', { animated: !!timeline });
+      }
+      addEventListener('message', (event) => {
+        const data = event.data;
+        if (event.source !== parent || !data || data.channel !== 'nexus-preview') return;
+        if (data.type === 'init' && !nonce) { render(data); return; }
+        if (data.nonce !== nonce) return;
+        if (data.type === 'play') timeline?.play();
+        if (data.type === 'pause') timeline?.pause();
+        if (data.type === 'replay') timeline?.restart();
+        if (data.type === 'dispose') { timeline?.kill(); timeline = null; stage.replaceChildren(); }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,128 +1,41 @@
-# SVG Motion Studio
+# Nexus — animations SVG
 
-**PWA zéro-backend** pour créer, éditer, prévisualiser et exporter des animations SVG de niveau studio, assistées par IA (Gemini ou modèles locaux via Ollama / LM Studio).
+Nexus est une application statique (HTML, CSS et JavaScript natif) pour importer un SVG, demander une animation à une IA, la prévisualiser, gérer des discussions récentes et exporter un fichier HTML autonome. Aucun compte ni serveur Nexus n’est requis.
 
-Stack : HTML / CSS / Vanilla JS (ES Modules) · GSAP 3.12 · Service Worker · localStorage.
+## Utilisation
 
----
+1. Ouvre l’application et importe un fichier `.svg`, dépose-le dans la fenêtre ou colle son code.
+2. Décris l’animation souhaitée ou choisis une suggestion, puis lance la génération.
+3. Utilise les commandes de lecture/pause, de rejeu, de copie du code et de téléchargement HTML sous la réponse.
+4. Les discussions sont enregistrées localement dans IndexedDB. Elles peuvent être rouvertes, renommées ou supprimées depuis « Récents ».
+5. Les paramètres IA s’ouvrent depuis la barre latérale. Le modèle Gemini par défaut est `gemini-3.6-flash`; une ancienne configuration `gemini-2.0-flash` est migrée automatiquement.
 
-## Déploiement sur GitHub Pages
+La clé Gemini est enregistrée dans le stockage local de ce navigateur et envoyée directement à l’API Google. Nexus ne fournit ni proxy ni coffre-fort de secrets : protège l’accès à ton profil de navigateur. Une option de fournisseur local compatible avec l’API OpenAI est également disponible.
 
-1. Créez un dépôt GitHub (ex. `svg-motion-studio`).
-2. Poussez **tout le contenu de ce dossier** à la racine du dépôt (ou dans le dossier configuré pour Pages).
-3. Dans le dépôt → **Settings → Pages** :
-   - Source : **Deploy from a branch**
-   - Branch : `main` (ou `master`) → folder **/ (root)**
-4. Attendez 1–2 minutes. L’app sera disponible à :
-   `https://<username>.github.io/<repo>/`
+## Lancer en local
 
-> **Important** : les chemins relatifs (`./js/...`, `./css/...`) fonctionnent automatiquement sur GitHub Pages.
-
-### Installation en tant que PWA
-
-- **Desktop (Chrome / Edge)** : icône d’installation dans la barre d’adresse.
-- **Mobile** : « Ajouter à l’écran d’accueil ».
-
-Le Service Worker met en cache le shell de l’application pour un usage hors-ligne (hors appels API).
-
----
-
-## Configuration de l’IA
-
-Ouvrez **Paramètres** (engrenage) dans l’app.
-
-### Option A — Google AI Studio (Gemini)
-
-1. Allez sur [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-2. Créez une clé API (free tier).
-3. Collez la clé dans le champ **Clé API Gemini**.
-4. Choisissez un modèle, par ex. :
-   - `gemini-2.0-flash` (rapide, recommandé)
-   - `gemini-2.5-flash-preview-05-20`
-   - `gemini-1.5-pro`
-5. Enregistrez.
-
-La clé est stockée **uniquement** dans `localStorage` de votre navigateur. Elle n’est jamais envoyée ailleurs que vers l’API Google.
-
-### Option B — Modèle local (Ollama / LM Studio)
-
-#### Ollama
+Depuis la racine du dépôt, démarre un serveur HTTP, par exemple :
 
 ```bash
-# Installation : https://ollama.com
-ollama pull gemma2:9b
-ollama serve
+python3 -m http.server 8000
 ```
 
-Par défaut Ollama écoute sur `http://localhost:11434`.
+Puis ouvre `http://localhost:8000/`. Un serveur est nécessaire pour les modules JavaScript, le service worker et la PWA. Le fournisseur IA local peut aussi imposer une configuration CORS du serveur Ollama ou LM Studio.
 
-**CORS** : pour autoriser les requêtes depuis GitHub Pages (ou un autre domaine), lancez Ollama avec :
+## GitHub Pages et PWA
 
-```bash
-OLLAMA_ORIGINS="*" ollama serve
-```
+Pour publier, configure GitHub Pages sur la branche `main`, dossier `/ (root)`. Une fois les fichiers chargés en ligne, l’application peut être installée depuis le navigateur. Le service worker précache l’interface, GSAP, DOMPurify, les polices et les icônes; l’IA et les autres appels réseau restent indisponibles hors ligne. Une mise à jour installée est proposée dans l’interface avant le rechargement.
 
-Dans l’app :
-- URL : `http://localhost:11434/v1/chat/completions`
-- Modèle : `gemma2:9b`
+## Sécurité et aperçu
 
-#### LM Studio
+Les SVG importés sont assainis avec DOMPurify 3.5.2 (profil SVG), puis filtrés pour écarter les gestionnaires d’événements, `foreignObject` et les ressources ou CSS externes. Les aperçus et le code GSAP généré s’exécutent dans des iframes sandboxées à origine opaque, sans accès au document ou au stockage de l’application et sans connexion réseau. Le code reste du code exécutable : relis-le avant de le télécharger ou de le partager.
 
-1. Chargez un modèle et démarrez le serveur local (OpenAI-compatible).
-2. Port par défaut : `1234`.
-3. Dans l’app :
-   - URL : `http://localhost:1234/v1/chat/completions`
-   - Modèle : le nom affiché par LM Studio.
+GSAP 3.12.5, DOMPurify 3.5.2 et les polices WOFF2 sont hébergés dans le dépôt pour éviter les CDN à l’exécution. Les licences des polices sont dans `fonts/`.
 
-> Les navigateurs bloquent les requêtes cross-origin vers `localhost` depuis un site HTTPS (GitHub Pages).  
-> Solutions :
-> - Servir l’app en local (`npx serve .` ou `python -m http.server`) pendant le développement.
-> - Ou utiliser une extension / proxy CORS si vous devez absolument appeler Ollama depuis Pages.
+## Structure
 
----
-
-## Utilisation rapide
-
-1. **Importer** un fichier `.svg` (drag & drop, fichier, ou collage de code).
-2. **Nettoyer** le SVG si besoin (supprime métadonnées Inkscape/Adobe, commentaires, groupes vides).
-3. **Sélectionner un calque** dans la liste (ou laisser « Scène entière »).
-4. Écrire un **prompt** dans l’onglet Assistant IA, optionnellement cocher « Inclure la capture visuelle ».
-5. Cliquer **Générer l’animation** → le code GSAP apparaît et s’applique immédiatement.
-6. Ajuster dans l’onglet **Code GSAP** puis **Appliquer**.
-7. Contrôler la lecture (Play / Pause / Restart / Boucle / vitesse / scrubber).
-8. **Exporter HTML/SVG** → un fichier `.html` autonome (SVG + CDN GSAP + script) prêt à héberger.
-
----
-
-## Structure des fichiers
-
-```
-svg-motion-studio/
-├── index.html
-├── css/style.css
-├── js/
-│   ├── app.js
-│   ├── ai.js
-│   └── exporter.js
-├── icons/
-│   ├── icon.svg
-│   ├── icon-192.png
-│   └── icon-512.png
-├── manifest.json
-├── sw.js
-└── README.md
-```
-
----
-
-## Raccourcis
-
-| Touche | Action        |
-|--------|---------------|
-| Espace | Play / Pause  |
-
----
-
-## Licence
-
-Code fourni tel quel, libre d’usage et de modification.
+- `index.html`, `css/style.css` — interface et styles
+- `js/` — application, génération IA, stockage local et export HTML
+- `preview-frame.html` — aperçu sandboxé
+- `sw.js`, `manifest.json`, `icons/` — PWA, cache et icônes
+- `vendor/`, `fonts/` — dépendances locales et polices
