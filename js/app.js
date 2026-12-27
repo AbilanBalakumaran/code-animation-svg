@@ -1,492 +1,830 @@
-/* Nexus — interface du studio d’animation SVG */
-import { cleanSVG, captureSVGToPNG, buildStandaloneHTML, downloadFile } from './exporter.js';
-import { loadSettings, saveSettings, generateAnimation } from './ai.js';
+import DOMPurify from '../vendor/purify-3.5.2.es.mjs';
+import { DEFAULT_GEMINI_MODEL, REQUEST_TIMEOUT_MS } from './config.js';
+import { generateAnimation, loadSettings, saveSettings } from './ai.js';
+import { buildStandaloneHTML, downloadFile } from './exporter.js';
+import { deleteConversation, getConversation, listConversations, saveConversation } from './storage.js';
 
-const state = {
-  svgString: '',
-  svgElement: null,
-  layers: [],
-  selectedLayerId: null,
-  timeline: null,
-  isPlaying: false,
-  isLooping: true,
-  duration: 0,
-  lastPNG: null,
-  projectName: '',
-  requestSequence: 0,
-  isGenerating: false,
-  shouldAutoScroll: true,
-};
-
-const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => document.querySelectorAll(sel);
-
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const app = $('#app');
+const sidebar = $('#app-sidebar');
+const chatMain = $('#chat-main');
+const chatFeed = $('#chat-messages');
+const typing = $('#chat-typing');
+const emptyState = $('#empty-state');
 const fileInput = $('#file-input');
-const btnImport = $('#btn-import');
-const btnImportSide = $('#btn-import-side');
-const btnSettings = $('#btn-settings');
-const btnGenerate = $('#btn-generate');
-const btnNewChat = $('#btn-new-chat');
-const btnSidebarToggle = $('#btn-sidebar-toggle');
-const btnMobileMenu = $('#btn-mobile-menu');
-const sidebarBackdrop = $('#sidebar-backdrop');
-const btnTheme = $('#btn-theme');
-const btnScrollBottom = $('#btn-scroll-bottom');
-const aiPrompt = $('#ai-prompt');
-const svgStage = $('#svg-stage');
+const promptInput = $('#ai-prompt');
 const svgChip = $('#svg-chip');
 const svgChipName = $('#svg-chip-name');
-const svgChipClear = $('#svg-chip-clear');
-const modalSettings = $('#modal-settings');
-const includePng = $('#include-png');
-const chatFeed = $('#chat-messages');
+const themeButton = $('#btn-theme');
+const sidebarToggle = $('#btn-sidebar-toggle');
+const mobileMenuButton = $('#btn-mobile-menu');
+const settingsModal = $('#modal-settings');
+const settingsDialog = $('.modal-dialog', settingsModal);
+const recentList = $('#recent-list');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const mobileSidebarQuery = matchMedia('(max-width: 767px)');
+const GSAP_URL = new URL('../vendor/gsap-3.12.5.min.js', import.meta.url);
+const PREVIEW_URL = new URL('../preview-frame.html', import.meta.url);
+const SVG_LIMIT = 2_000_000;
 
-function setStatus() {}
-function formatTime(s) { return (s || 0).toFixed(2) + 's'; }
+const state = {
+  svgString: '', projectName: '', layers: [], selectedLayerId: null,
+  history: [], conversationId: crypto.randomUUID(), conversationTitle: '',
+  isGenerating: false, controller: null, requestSequence: 0,
+  lastFailedPrompt: '', allowUpdateReload: false, toastTimer: 0,
+  shouldAutoScroll: true, gsapSource: null, previewFrames: new Map(),
+  storageWarningShown: false, settingsReturnFocus: null,
+};
 
-const chatMessages = () => document.getElementById('chat-messages');
-const chatTyping = () => document.getElementById('chat-typing');
+const THEME_KEY = 'nexus_theme_preference';
+const SIDEBAR_KEY = 'nexus_sidebar_collapsed';
+const LEGACY_SETTINGS_KEY = 'sms_ai_settings';
 
-function escapeChat(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-function updateScrollButton() {
-  if (!chatFeed || !btnScrollBottom) return;
-  const distance = chatFeed.scrollHeight - chatFeed.scrollTop - chatFeed.clientHeight;
-  const hasMessages = !!chatFeed.querySelector('.chat-msg');
-  btnScrollBottom.hidden = !hasMessages || distance < 180;
-  state.shouldAutoScroll = distance < 110;
+function safeId() {
+  return crypto.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
+  const name = String(data.attrName || '').toLowerCase();
+  const value = String(data.attrValue || '').trim();
+  if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction' || name === 'action') {
+    data.keepAttr = false;
+    return;
+  }
+  if (name === 'href' || name === 'xlink:href' || name === 'src') {
+    if (!/^#[\w:.-]+$/.test(value)) data.keepAttr = false;
+    return;
+  }
+  if (name === 'style') {
+    if (/expression\s*\(|javascript\s*:|@import/i.test(value)) { data.keepAttr = false; return; }
+    const urls = [...value.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi)];
+    if (urls.some((match) => !/^#[\w:.-]+$/.test(match[2].trim()))) data.keepAttr = false;
+  }
+});
+
+function sanitizeSVG(raw) {
+  if (typeof raw !== 'string' || raw.length > SVG_LIMIT) throw new Error('Le SVG est vide ou dépasse la limite de 2 Mo.');
+  const cleaned = DOMPurify.sanitize(raw.trim(), {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'object', 'embed', 'audio', 'video'],
+    FORBID_ATTR: ['onload', 'onerror', 'onclick', 'onmouseover', 'srcdoc'],
+    ALLOW_DATA_ATTR: false,
+    KEEP_CONTENT: true,
+  });
+  const doc = new DOMParser().parseFromString(cleaned, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.localName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) throw new Error('Impossible de lire ce SVG.');
+  root.querySelectorAll('foreignObject,script,iframe,object,embed').forEach((node) => node.remove());
+  root.querySelectorAll('*').forEach((node) => {
+    for (const attr of [...node.attributes]) {
+      const name = attr.name.toLowerCase();
+      const value = attr.value.trim();
+      if (name.startsWith('on')) node.removeAttribute(attr.name);
+      else if (['href', 'xlink:href', 'src'].includes(name) && !/^#[\w:.-]+$/.test(value)) node.removeAttribute(attr.name);
+      else if (name === 'style') {
+        const urls = [...value.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi)];
+        if (/expression\s*\(|javascript\s*:|@import/i.test(value) || urls.some((match) => !/^#[\w:.-]+$/.test(match[2].trim()))) node.removeAttribute(attr.name);
+      }
+    }
+  });
+  const styles = [...root.querySelectorAll('style')];
+  for (const style of styles) {
+    const text = style.textContent || '';
+    const urls = [...text.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi)];
+    if (/@import|expression\s*\(|javascript\s*:/i.test(text) || urls.some((match) => !/^#[\w:.-]+$/.test(match[2].trim()))) style.remove();
+  }
+  if (!root.hasAttribute('xmlns')) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  return { svg: new XMLSerializer().serializeToString(root), root };
+}
+
+function setTheme(mode = readPref(THEME_KEY, 'system')) {
+  const modes = ['system', 'light', 'dark'];
+  if (!modes.includes(mode)) mode = 'system';
+  const resolved = mode === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode;
+  document.documentElement.dataset.theme = resolved;
+  app.dataset.theme = resolved;
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === 'dark' ? '#1B1F24' : '#F8FAFC';
+  const names = { system: 'système', light: 'clair', dark: 'sombre' };
+  themeButton.setAttribute('aria-label', `Thème : ${names[mode]}. Changer le thème`);
+  themeButton.title = `Thème : ${names[mode]}`;
+  themeButton.innerHTML = mode === 'dark'
+    ? '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path></svg>'
+    : '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path></svg>';
+}
+
+function toast(message) {
+  const node = $('#toast');
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => { node.hidden = true; }, 2600);
+}
+
+function activeMessageElement(role) {
+  const article = document.createElement('article');
+  article.className = `chat-msg ${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble';
+  article.append(bubble);
+  chatFeed.append(article);
+  emptyState.hidden = true;
+  if (state.shouldAutoScroll) requestAnimationFrame(() => scrollToLatest());
+  return { article, bubble };
 }
 
 function scrollToLatest(behavior = 'smooth') {
-  if (!chatFeed) return;
   state.shouldAutoScroll = true;
   chatFeed.scrollTo({ top: chatFeed.scrollHeight, behavior });
   updateScrollButton();
 }
 
-function appendChat(role, html) {
-  const box = chatMessages();
-  if (!box) return null;
-  const emptyState = $('#empty-state');
-  if (emptyState) emptyState.hidden = true;
-  aiPrompt.placeholder = 'Répondre…';
-  const div = document.createElement('div');
-  div.className = `chat-msg ${role}`;
-  div.innerHTML = `<div class="chat-bubble">${html}</div>`;
-  box.appendChild(div);
-  if (state.shouldAutoScroll) requestAnimationFrame(() => scrollToLatest('smooth'));
-  updateScrollButton();
-  return div;
+function updateScrollButton() {
+  const button = $('#btn-scroll-bottom');
+  const distance = chatFeed.scrollHeight - chatFeed.scrollTop - chatFeed.clientHeight;
+  button.hidden = !chatFeed.querySelector('.chat-msg') || distance < 180;
+  state.shouldAutoScroll = distance < 110;
 }
 
-function showTyping(on) {
-  const el = chatTyping();
-  if (!el) return;
-  el.hidden = !on;
-  if (on && state.shouldAutoScroll) requestAnimationFrame(() => scrollToLatest('smooth'));
-  updateScrollButton();
+function sendFrameMessage(frame, type) {
+  const info = state.previewFrames.get(frame);
+  if (!info || !frame.contentWindow) return;
+  frame.contentWindow.postMessage({ channel: 'nexus-preview', type, nonce: info.nonce }, '*');
 }
 
-function syncSendButton() {
-  if (!btnGenerate) return;
-  btnGenerate.disabled = state.isGenerating || !state.svgElement || !aiPrompt.value.trim();
+function disposePreview(frame) {
+  if (!frame) return;
+  sendFrameMessage(frame, 'dispose');
+  state.previewFrames.delete(frame);
+  frame.remove();
 }
 
-function parseLayers(svgEl) {
-  const layers = [];
-  const seen = new Set();
-  svgEl.querySelectorAll('[id]').forEach((el) => {
-    const id = el.getAttribute('id');
-    if (!id || seen.has(id) || el === svgEl) return;
-    seen.add(id);
-    layers.push({ id, tag: el.tagName.toLowerCase(), el });
-  });
-  return layers;
+function disposePreviews(root = chatFeed) {
+  root.querySelectorAll('iframe.svg-preview-frame').forEach(disposePreview);
 }
 
-function killTimeline() {
-  if (state.timeline) {
-    state.timeline.kill();
-    state.timeline = null;
-  }
-  state.isPlaying = false;
-  state.duration = 0;
+function clearRenderedMessages() {
+  disposePreviews();
+  chatFeed.querySelectorAll('.chat-msg').forEach((message) => message.remove());
 }
 
-function applyGSAPCode(code) {
-  if (!state.svgElement) return null;
-  killTimeline();
-  try {
-    const tl = gsap.timeline({ paused: false, repeat: -1 });
-    const scope = { tl, gsap, document };
-    const fn = new Function(...Object.keys(scope), `"use strict";\n${code}`);
-    fn(...Object.values(scope));
-    state.timeline = tl;
-    state.duration = tl.duration();
-    state.isPlaying = true;
-    return tl;
-  } catch (err) {
-    console.error(err);
-    appendChat('bot', `Erreur d'animation : ${escapeChat(err.message)}`);
-    return null;
-  }
-}
-
-function loadSVG(raw, name = '') {
-  let cleaned = raw.trim();
-  if (!cleaned.includes('<svg')) {
-    appendChat('bot', 'Ce fichier ne semble pas être un SVG valide.');
-    return;
-  }
-  cleaned = cleaned.replace(/<script[\s\S]*?<\/script>/gi, '');
-  state.svgString = cleaned;
-  state.projectName = name || 'untitled.svg';
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(cleaned, 'image/svg+xml');
-  const svgEl = doc.querySelector('svg');
-  if (!svgEl || doc.querySelector('parsererror')) {
-    appendChat('bot', 'Impossible de lire ce SVG.');
-    return;
-  }
-  if (!svgEl.getAttribute('xmlns')) {
-    svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  }
-
-  svgStage.innerHTML = '';
-  const imported = document.importNode(svgEl, true);
-  svgStage.appendChild(imported);
-  state.svgElement = imported;
-  state.layers = parseLayers(imported);
-  state.selectedLayerId = null;
-  killTimeline();
-
-  svgChip.hidden = false;
-  svgChipName.textContent = state.projectName.length > 28
-    ? state.projectName.slice(0, 25) + '…'
-    : state.projectName;
-  syncSendButton();
-
-  const clone = imported.cloneNode(true);
-  clone.removeAttribute('width');
-  clone.removeAttribute('height');
-  clone.style.maxWidth = '100%';
-  clone.style.maxHeight = '180px';
-  appendChat('bot', `SVG chargé : <strong>${escapeChat(state.projectName)}</strong> (${state.layers.length} calque${state.layers.length > 1 ? 's' : ''})<br>Dis-moi comment tu veux l'animer.`);
-  const last = chatMessages().lastElementChild;
-  const preview = document.createElement('div');
-  preview.className = 'svg-preview';
-  preview.appendChild(clone);
-  last?.querySelector('.chat-bubble')?.appendChild(preview);
-}
-
-function appendAnimatedPreview(code) {
-  if (!state.svgElement) return;
-
-  const display = state.svgElement.cloneNode(true);
-  display.removeAttribute('width');
-  display.removeAttribute('height');
-  display.style.maxWidth = '100%';
-  display.style.maxHeight = '220px';
-
-  const uid = 'p' + Date.now().toString(36);
-  display.querySelectorAll('[id]').forEach((el) => {
-    const old = el.getAttribute('id');
-    el.setAttribute('id', uid + '-' + old);
-  });
-
-  const wrap = document.createElement('div');
-  wrap.className = 'svg-preview';
-  wrap.appendChild(display);
-
-  const actions = document.createElement('div');
-  actions.className = 'preview-actions';
-  actions.innerHTML = `
-    <button type="button" data-act="replay">Rejouer</button>
-    <button type="button" data-act="code">Voir le code</button>
-  `;
-
-  const msg = appendChat('bot', 'Voici l’animation générée.');
-  const bubble = msg.querySelector('.chat-bubble');
-  bubble.appendChild(wrap);
-  bubble.appendChild(actions);
-
-  let localTl = null;
-  try {
-    let localCode = code;
-    state.layers.forEach((l) => {
-      const re = new RegExp(`#${l.id}\\b`, 'g');
-      localCode = localCode.replace(re, `#${uid}-${l.id}`);
-    });
-    localTl = gsap.timeline({ repeat: -1 });
-    const scope = { tl: localTl, gsap, document };
-    const fn = new Function(...Object.keys(scope), `"use strict";\n${localCode}`);
-    fn(...Object.values(scope));
-  } catch (e) {
-    console.warn(e);
-  }
-
-  actions.addEventListener('click', (e) => {
-    const act = e.target.closest('button')?.dataset.act;
-    if (act === 'replay' && localTl) localTl.restart();
-    if (act === 'code') {
-      const pre = document.createElement('pre');
-      pre.textContent = code;
-      appendChat('bot', 'Code GSAP');
-      chatMessages().lastElementChild.querySelector('.chat-bubble').appendChild(pre);
+function createPreview(svg, code = '', title = 'Aperçu SVG') {
+  const frame = document.createElement('iframe');
+  frame.className = 'svg-preview-frame';
+  frame.title = title;
+  frame.loading = 'lazy';
+  frame.referrerPolicy = 'no-referrer';
+  frame.sandbox = 'allow-scripts';
+  frame.src = PREVIEW_URL.href;
+  const nonce = safeId();
+  const info = { nonce, code, control: null, autoplay: !!code && !reducedMotion.matches };
+  state.previewFrames.set(frame, info);
+  frame.addEventListener('load', async () => {
+    try {
+      let gsapSource = '';
+      if (code) {
+        if (!state.gsapSource) {
+          const response = await fetch(GSAP_URL);
+          if (!response.ok) throw new Error('GSAP ne peut pas être chargé.');
+          state.gsapSource = await response.text();
+        }
+        gsapSource = state.gsapSource;
+      }
+      frame.contentWindow?.postMessage({ channel: 'nexus-preview', type: 'init', nonce, svg, code, gsapSource, autoplay: info.autoplay }, '*');
+    } catch (error) {
+      info.control?.setAttribute('aria-label', 'Aperçu indisponible');
+      toast(error.message || 'Aperçu indisponible.');
     }
-  });
-
-  applyGSAPCode(code);
+  }, { once: true });
+  return frame;
 }
 
-async function handleGenerate() {
-  const prompt = aiPrompt.value.trim();
-  if (!prompt || !state.svgElement || state.isGenerating) return;
+window.addEventListener('message', (event) => {
+  const message = event.data;
+  if (event.origin !== 'null' || !message || message.channel !== 'nexus-preview') return;
+  for (const [frame, info] of state.previewFrames) {
+    if (event.source !== frame.contentWindow || message.nonce !== info.nonce) continue;
+    if (message.type === 'ready') info.control?.setAttribute('data-ready', 'true');
+    if (message.type === 'error') {
+      info.control?.setAttribute('data-error', 'true');
+      toast(`Aperçu : ${message.message || 'erreur d’animation'}`);
+    }
+    break;
+  }
+});
 
-  appendChat('user', escapeChat(prompt));
-  aiPrompt.value = '';
-  aiPrompt.style.height = 'auto';
+function addMessage(entry, { persist = true, render = true } = {}) {
+  if (persist) state.history.push(entry);
+  if (render) renderMessage(entry);
+  if (persist) persistConversation();
+}
+
+function renderMessage(entry) {
+  const role = entry.type === 'user' ? 'user' : 'bot';
+  const { article, bubble } = activeMessageElement(role);
+  if (entry.type === 'user' || entry.type === 'text' || entry.type === 'notice' || entry.type === 'error') {
+    const text = document.createElement('p');
+    text.className = 'message-text';
+    text.textContent = entry.text || '';
+    bubble.append(text);
+    if (entry.type === 'error') {
+      const actions = document.createElement('div');
+      actions.className = 'message-actions';
+      if (entry.missingKey) {
+        const settings = document.createElement('button');
+        settings.type = 'button'; settings.className = 'text-action'; settings.textContent = 'Ouvrir les paramètres';
+        settings.addEventListener('click', openSettings);
+        actions.append(settings);
+      }
+      if (entry.retryPrompt) {
+        const retry = document.createElement('button');
+        retry.type = 'button'; retry.className = 'text-action'; retry.textContent = 'Réessayer';
+        retry.addEventListener('click', () => handleGenerate({ prompt: entry.retryPrompt, retry: true }));
+        actions.append(retry);
+      }
+      bubble.append(actions);
+    }
+    return article;
+  }
+  if (entry.type === 'svg') {
+    const p = document.createElement('p');
+    p.className = 'message-text'; p.textContent = entry.text;
+    bubble.append(p, createPreview(entry.svg, '', 'Aperçu isolé du SVG chargé'));
+    return article;
+  }
+  if (entry.type === 'animation') {
+    const p = document.createElement('p');
+    p.className = 'message-text'; p.textContent = entry.text || 'Voici l’animation générée.';
+    const preview = createPreview(entry.svg, entry.code, 'Aperçu isolé de l’animation SVG');
+    const controls = document.createElement('div');
+    controls.className = 'preview-actions';
+    const play = document.createElement('button');
+    play.type = 'button'; play.textContent = reducedMotion.matches ? 'Lire' : 'Pause';
+    play.setAttribute('aria-label', reducedMotion.matches ? 'Lire l’animation' : 'Mettre l’animation en pause');
+    const replay = document.createElement('button');
+    replay.type = 'button'; replay.textContent = 'Rejouer';
+    replay.setAttribute('aria-label', 'Rejouer l’animation');
+    const toggle = () => {
+      const paused = play.dataset.paused === 'true';
+      sendFrameMessage(preview, paused ? 'play' : 'pause');
+      play.dataset.paused = String(!paused);
+      play.textContent = paused ? 'Pause' : 'Lire';
+      play.setAttribute('aria-label', paused ? 'Mettre l’animation en pause' : 'Lire l’animation');
+    };
+    play.dataset.paused = String(reducedMotion.matches);
+    play.addEventListener('click', toggle);
+    replay.addEventListener('click', () => sendFrameMessage(preview, 'replay'));
+    const copy = document.createElement('button');
+    copy.type = 'button'; copy.textContent = 'Copier le code';
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(entry.code); toast('Code copié.'); }
+      catch (_) { toast('Le presse-papiers n’est pas accessible dans ce navigateur.'); }
+    });
+    const download = document.createElement('button');
+    download.type = 'button'; download.textContent = 'Télécharger HTML';
+    download.addEventListener('click', async () => {
+      try {
+        if (!state.gsapSource) {
+          const response = await fetch(GSAP_URL);
+          if (!response.ok) throw new Error('Impossible de charger GSAP.');
+          state.gsapSource = await response.text();
+        }
+        const html = buildStandaloneHTML(entry.svg, entry.code, state.projectName || 'Animation SVG', state.gsapSource);
+        const base = (state.projectName || 'animation').replace(/\.svg$/i, '').replace(/[^\w.-]+/g, '-').slice(0, 48) || 'animation';
+        downloadFile(html, `${base}-animee.html`);
+        toast('Fichier HTML téléchargé.');
+      } catch (error) { toast(error.message || 'Échec de l’export.'); }
+    });
+    controls.append(play, replay, copy, download);
+    const details = document.createElement('details');
+    details.className = 'code-details';
+    const summary = document.createElement('summary'); summary.textContent = 'Voir le code';
+    const pre = document.createElement('pre'); const code = document.createElement('code');
+    code.textContent = entry.code; pre.append(code); details.append(summary, pre);
+    bubble.append(p, preview, controls, details);
+    state.previewFrames.get(preview).control = play;
+    return article;
+  }
+  return article;
+}
+
+function updateComposer() {
+  const offline = !navigator.onLine;
+  const hasSVG = !!state.svgString;
+  const hasPrompt = !!promptInput.value.trim();
+  const send = $('#btn-generate');
+  send.disabled = state.isGenerating || offline || !hasSVG || !hasPrompt;
+  $('#btn-stop').hidden = !state.isGenerating;
+  send.hidden = state.isGenerating;
+  const help = $('#send-help');
+  const text = $('#send-help-text');
+  const importButton = $('#btn-import-required');
+  help.hidden = state.isGenerating;
+  if (offline) {
+    text.textContent = 'Hors ligne : les appels IA nécessitent une connexion.';
+    importButton.hidden = true;
+  } else if (!hasSVG) {
+    text.textContent = 'Importe d’abord un SVG pour envoyer ta demande.';
+    importButton.hidden = false;
+  } else if (!hasPrompt) {
+    text.textContent = 'Décris l’animation que tu souhaites créer.';
+    importButton.hidden = true;
+  } else {
+    help.hidden = true;
+  }
+}
+
+function updateNetworkStatus() {
+  const badge = $('#network-status');
+  badge.hidden = navigator.onLine;
+  badge.textContent = navigator.onLine ? '' : 'Hors ligne';
+  updateComposer();
+}
+
+function updateSvgChip() {
+  svgChip.hidden = !state.svgString;
+  svgChipName.textContent = state.projectName || 'SVG chargé';
+  updateComposer();
+}
+
+function parseLayers(root) {
+  const seen = new Set();
+  const ids = [];
+  root.querySelectorAll('[id]').forEach((node) => {
+    const id = node.getAttribute('id');
+    if (id && !seen.has(id)) { seen.add(id); ids.push(id); }
+  });
+  return ids;
+}
+
+function loadSVG(raw, filename = 'SVG collé') {
+  try {
+    const { svg, root } = sanitizeSVG(raw);
+    state.svgString = svg;
+    state.projectName = filename || 'untitled.svg';
+    state.layers = parseLayers(root);
+    state.selectedLayerId = null;
+    updateSvgChip();
+    const entry = { type: 'svg', text: `SVG chargé : ${state.projectName} (${state.layers.length} calque${state.layers.length === 1 ? '' : 's'}). Dis-moi comment tu veux l’animer.`, svg, projectName: state.projectName };
+    addMessage(entry);
+    toast('SVG importé et assaini.');
+    return true;
+  } catch (error) {
+    addMessage({ type: 'error', text: error.message || 'Fichier SVG invalide.' });
+    return false;
+  }
+}
+
+function clearActiveSVG() {
+  state.svgString = '';
+  state.projectName = '';
+  state.layers = [];
+  state.selectedLayerId = null;
+  updateSvgChip();
+  persistConversation();
+}
+
+async function handleGenerate(options = {}) {
+  const prompt = options.prompt || promptInput.value.trim();
+  if (!prompt || !state.svgString || state.isGenerating || !navigator.onLine) return;
+  if (!options.retry) {
+    addMessage({ type: 'user', text: prompt });
+    state.conversationTitle ||= prompt.slice(0, 48);
+    promptInput.value = '';
+    promptInput.style.height = 'auto';
+  }
   state.isGenerating = true;
-  syncSendButton();
+  updateComposer();
+  typing.hidden = false;
   const requestId = ++state.requestSequence;
-  showTyping(true);
-
+  const controller = new AbortController();
+  state.controller = controller;
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
   try {
     const code = await generateAnimation({
       prompt,
       targetSelector: state.selectedLayerId ? `#${state.selectedLayerId}` : null,
-      layerList: state.layers.map((l) => l.id),
+      layerList: state.layers,
       svgSnippet: state.svgString.slice(0, 6000),
-      imageDataUrl: null,
-      onStatus: () => {},
+      signal: controller.signal,
+      onStatus: (message) => { typing.querySelector('span').textContent = message; },
     });
     if (requestId !== state.requestSequence) return;
-    showTyping(false);
-    appendAnimatedPreview(code);
-  } catch (err) {
+    state.lastFailedPrompt = '';
+    addMessage({ type: 'animation', text: 'Voici l’animation générée.', svg: state.svgString, code, projectName: state.projectName });
+  } catch (error) {
     if (requestId !== state.requestSequence) return;
-    console.error(err);
-    showTyping(false);
-    appendChat('bot', `Erreur : ${escapeChat(err.message || 'IA indisponible')}`);
+    if (error.name === 'AbortError') {
+      addMessage({ type: 'notice', text: timedOut ? 'La requête a dépassé une minute. Tu peux réessayer.' : 'Génération arrêtée.' });
+      if (timedOut) state.lastFailedPrompt = prompt;
+      if (timedOut) addMessage({ type: 'error', text: 'Le délai maximal est dépassé.', retryPrompt: prompt });
+    } else {
+      state.lastFailedPrompt = prompt;
+      addMessage({ type: 'error', text: error.message || 'Le service IA est indisponible.', missingKey: error.code === 'MISSING_API_KEY', retryPrompt: prompt });
+    }
   } finally {
+    clearTimeout(timer);
     if (requestId === state.requestSequence) {
+      state.controller = null;
       state.isGenerating = false;
-      showTyping(false);
-      syncSendButton();
-      aiPrompt.focus();
+      typing.hidden = true;
+      typing.querySelector('span').textContent = 'Nexus réfléchit…';
+      updateComposer();
     }
   }
 }
 
+function stopGeneration() {
+  if (!state.isGenerating) return;
+  state.requestSequence += 1;
+  state.controller?.abort();
+  state.controller = null;
+  state.isGenerating = false;
+  typing.hidden = true;
+  updateComposer();
+  addMessage({ type: 'notice', text: 'Génération arrêtée.' });
+}
+
+function focusable(root) {
+  return $$('a[href],button:not([disabled]):not([hidden]),input:not([disabled]):not([hidden]),textarea:not([disabled]):not([hidden]),[tabindex]:not([tabindex="-1"])', root)
+    .filter((node) => !node.closest('[hidden]') && !node.inert && node.getClientRects().length);
+}
+
 function openSettings() {
-  const s = loadSettings();
-  $('#gemini-key').value = s.geminiKey;
-  $('#gemini-model').value = s.geminiModel;
-  $('#local-url').value = s.localUrl;
-  $('#local-model').value = s.localModel;
-  $$('.provider-tab').forEach((t) => {
-    const active = t.dataset.provider === s.provider;
-    t.classList.toggle('active', active);
-    t.setAttribute('aria-selected', String(active));
+  if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false, { focus: false });
+  state.settingsReturnFocus = mobileSidebarQuery.matches ? mobileMenuButton : document.activeElement;
+  const settings = loadSettings();
+  $('#gemini-key').value = settings.geminiKey;
+  $('#gemini-model').value = settings.geminiModel || DEFAULT_GEMINI_MODEL;
+  $('#local-url').value = settings.localUrl;
+  $('#local-model').value = settings.localModel;
+  $$('.provider-tab').forEach((tab) => {
+    const active = tab.dataset.provider === settings.provider;
+    tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active));
   });
-  $$('.provider-panel').forEach((p) => {
-    p.classList.toggle('active', p.id === `provider-${s.provider}`);
+  $$('.provider-panel').forEach((panel) => {
+    const active = panel.id === `provider-${settings.provider}`;
+    panel.classList.toggle('active', active); panel.hidden = !active;
   });
-  modalSettings.hidden = false;
-  $('.modal-close')?.focus();
+  settingsModal.hidden = false;
+  app.inert = true;
+  $('.modal-close', settingsDialog).focus();
 }
 
 function closeSettings() {
-  modalSettings.hidden = true;
-  btnSettings?.focus();
+  if (settingsModal.hidden) return;
+  settingsModal.hidden = true;
+  app.inert = false;
+  const target = state.settingsReturnFocus;
+  if (target && document.contains(target) && !target.closest('[hidden]')) target.focus();
+  else (mobileSidebarQuery.matches ? mobileMenuButton : $('#btn-settings')).focus();
 }
 
 function saveSettingsFromUI() {
-  const provider = document.querySelector('.provider-tab.active')?.dataset.provider || 'gemini';
-  saveSettings({
-    provider,
-    geminiKey: $('#gemini-key').value.trim(),
-    geminiModel: $('#gemini-model').value.trim() || 'gemini-2.0-flash',
-    localUrl: $('#local-url').value.trim() || 'http://localhost:11434/v1/chat/completions',
-    localModel: $('#local-model').value.trim() || 'gemma2:9b',
-  });
-  closeSettings();
-  appendChat('bot', 'Paramètres enregistrés.');
+  const provider = $('.provider-tab.active')?.dataset.provider || 'gemini';
+  try {
+    saveSettings({
+      provider,
+      geminiKey: $('#gemini-key').value.trim(),
+      geminiModel: $('#gemini-model').value.trim() || DEFAULT_GEMINI_MODEL,
+      localUrl: $('#local-url').value.trim() || 'http://localhost:11434/v1/chat/completions',
+      localModel: $('#local-model').value.trim() || 'gemma2:9b',
+    });
+    closeSettings();
+    toast('Paramètres enregistrés.');
+  } catch (_) { toast('Impossible d’enregistrer les paramètres dans ce navigateur.'); }
 }
 
-const THEME_KEY = 'nexus_theme_preference';
-const SIDEBAR_KEY = 'nexus_sidebar_collapsed';
-const themeModes = ['system', 'light', 'dark'];
-const themeNames = { system: 'système', light: 'clair', dark: 'sombre' };
-
-function readPreference(key, fallback) {
+function readPref(key, fallback) {
   try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
 }
 
-function updateTheme(mode = readPreference(THEME_KEY, 'system')) {
-  if (!themeModes.includes(mode)) mode = 'system';
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  const resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
-  app.dataset.theme = resolved;
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content = resolved === 'dark' ? '#1B1F24' : '#F8FAFC';
-  const label = `Thème : ${themeNames[mode]}. Changer le thème`;
-  btnTheme.setAttribute('aria-label', label);
-  btnTheme.title = `Thème : ${themeNames[mode]}`;
-  const path = mode === 'dark'
-    ? '<path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>'
-    : mode === 'light'
-      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'
-      : '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z"/>';
-  btnTheme.innerHTML = `<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
-}
-
 function toggleTheme() {
-  const current = readPreference(THEME_KEY, 'system');
-  const next = themeModes[(themeModes.indexOf(current) + 1) % themeModes.length];
-  try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* storage may be unavailable */ }
-  updateTheme(next);
+  const modes = ['system', 'light', 'dark'];
+  const current = readPref(THEME_KEY, 'system');
+  const next = modes[(modes.indexOf(current) + 1) % modes.length];
+  try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* préférence non persistée */ }
+  setTheme(next);
 }
 
-function setSidebarCollapsed(collapsed) {
+function setDesktopSidebarCollapsed(collapsed) {
   app.classList.toggle('sidebar-collapsed', collapsed);
-  btnSidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+  sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
   const label = collapsed ? 'Déployer la barre latérale' : 'Replier la barre latérale';
-  btnSidebarToggle.setAttribute('aria-label', label);
-  btnSidebarToggle.title = label;
-  try { localStorage.setItem(SIDEBAR_KEY, String(collapsed)); } catch (_) { /* storage may be unavailable */ }
+  sidebarToggle.setAttribute('aria-label', label);
+  sidebarToggle.title = label;
+  try { localStorage.setItem(SIDEBAR_KEY, String(collapsed)); } catch (_) { /* préférence non persistée */ }
 }
 
-function setMobileSidebar(open) {
+function setMobileSidebar(open, { focus = true } = {}) {
   app.classList.toggle('mobile-sidebar-open', open);
-  sidebarBackdrop.hidden = !open;
-  btnMobileMenu.setAttribute('aria-expanded', String(open));
-  btnMobileMenu.setAttribute('aria-label', open ? 'Fermer la navigation' : 'Ouvrir la navigation');
-  btnMobileMenu.title = open ? 'Fermer la navigation' : 'Ouvrir la navigation';
-  if (open) $('#btn-new-chat')?.focus();
-  else btnMobileMenu.focus();
+  $('#sidebar-backdrop').hidden = !open;
+  $('#sidebar-backdrop').tabIndex = -1;
+  sidebar.inert = !open;
+  chatMain.inert = open;
+  if (open) {
+    sidebar.setAttribute('role', 'dialog');
+    sidebar.setAttribute('aria-modal', 'true');
+  } else {
+    sidebar.removeAttribute('role');
+    sidebar.removeAttribute('aria-modal');
+  }
+  mobileMenuButton.setAttribute('aria-expanded', String(open));
+  sidebarToggle.setAttribute('aria-expanded', String(open));
+  const label = open ? 'Fermer la navigation' : 'Ouvrir la navigation';
+  mobileMenuButton.setAttribute('aria-label', label);
+  mobileMenuButton.title = label;
+  sidebarToggle.setAttribute('aria-label', open ? 'Fermer la navigation' : 'Navigation masquée');
+  sidebarToggle.title = open ? 'Fermer la navigation' : 'Navigation masquée';
+  if (focus) {
+    if (open) $('#btn-new-chat').focus();
+    else mobileMenuButton.focus();
+  }
 }
 
-function startNewConversation() {
+function syncSidebarMode() {
+  if (mobileSidebarQuery.matches) {
+    const open = app.classList.contains('mobile-sidebar-open');
+    sidebar.inert = !open;
+    sidebarToggle.setAttribute('aria-expanded', String(open));
+    sidebarToggle.setAttribute('aria-label', open ? 'Fermer la navigation' : 'Navigation masquée');
+    if (open) { sidebar.setAttribute('role', 'dialog'); sidebar.setAttribute('aria-modal', 'true'); }
+    else { sidebar.removeAttribute('role'); sidebar.removeAttribute('aria-modal'); }
+  } else {
+    app.classList.remove('mobile-sidebar-open');
+    $('#sidebar-backdrop').hidden = true;
+    sidebar.inert = false;
+    chatMain.inert = false;
+    mobileMenuButton.setAttribute('aria-expanded', 'false');
+    const collapsed = app.classList.contains('sidebar-collapsed');
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Déployer la barre latérale' : 'Replier la barre latérale';
+    sidebarToggle.setAttribute('aria-label', label);
+    sidebarToggle.title = label;
+    sidebar.removeAttribute('role');
+    sidebar.removeAttribute('aria-modal');
+  }
+}
+
+function disposeAllMessages() {
+  disposePreviews();
+  chatFeed.querySelectorAll('.chat-msg').forEach((node) => node.remove());
+}
+
+function startNewConversation({ confirm = true } = {}) {
+  if (confirm && state.history.length && !window.confirm('Commencer une nouvelle discussion ? La discussion actuelle restera dans Récents.')) return;
+  stopGeneration();
   state.requestSequence += 1;
-  state.isGenerating = false;
-  showTyping(false);
-  chatFeed.querySelectorAll('.chat-msg').forEach((message) => message.remove());
-  const emptyState = $('#empty-state');
-  if (emptyState) emptyState.hidden = false;
-  aiPrompt.placeholder = 'Comment puis-je vous aider ?';
-  aiPrompt.value = '';
-  aiPrompt.style.height = 'auto';
-  syncSendButton();
-  state.shouldAutoScroll = true;
-  btnScrollBottom.hidden = true;
-  setMobileSidebar(false);
-  aiPrompt.focus();
+  disposeAllMessages();
+  state.history = [];
+  state.conversationId = safeId();
+  state.conversationTitle = '';
+  state.lastFailedPrompt = '';
+  clearActiveSVG();
+  promptInput.value = '';
+  promptInput.style.height = 'auto';
+  promptInput.placeholder = 'Comment puis-je t’aider ?';
+  emptyState.hidden = false;
+  if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false);
+  updateComposer();
+  promptInput.focus();
+}
+
+async function persistConversation() {
+  if (!state.history.length) return;
+  const firstPrompt = state.history.find((item) => item.type === 'user')?.text;
+  const title = state.conversationTitle || firstPrompt?.slice(0, 48) || state.projectName || 'Nouvelle discussion';
+  try {
+    await saveConversation({
+      id: state.conversationId, title, updatedAt: Date.now(),
+      messages: state.history, svg: state.svgString, projectName: state.projectName,
+    });
+    state.conversationTitle = title;
+    await refreshRecentList();
+  } catch (_) {
+    if (!state.storageWarningShown) { toast('Les discussions ne peuvent pas être enregistrées dans ce navigateur.'); state.storageWarningShown = true; }
+  }
+}
+
+async function refreshRecentList() {
+  let items;
+  try { items = await listConversations(); }
+  catch (_) { recentList.replaceChildren(); $('#recent-empty').hidden = false; return; }
+  recentList.replaceChildren();
+  $('#recent-empty').hidden = items.length > 0;
+  for (const item of items.slice(0, 12)) {
+    const li = document.createElement('li');
+    const open = document.createElement('button');
+    open.type = 'button'; open.className = 'recent-open'; open.textContent = item.title || 'Discussion';
+    open.title = item.title || 'Discussion';
+    if (item.id === state.conversationId) open.setAttribute('aria-current', 'page');
+    open.addEventListener('click', () => openConversation(item.id));
+    const rename = document.createElement('button');
+    rename.type = 'button'; rename.className = 'recent-action'; rename.textContent = 'Renommer'; rename.setAttribute('aria-label', `Renommer ${item.title || 'la discussion'}`);
+    rename.addEventListener('click', async () => {
+      const value = window.prompt('Nouveau nom de la discussion', item.title || 'Discussion');
+      if (value?.trim()) { item.title = value.trim().slice(0, 80); await saveConversation(item); await refreshRecentList(); }
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'recent-action'; remove.textContent = 'Supprimer'; remove.setAttribute('aria-label', `Supprimer ${item.title || 'la discussion'}`);
+    remove.addEventListener('click', async () => {
+      if (!window.confirm(`Supprimer « ${item.title || 'Discussion'} » ?`)) return;
+      await deleteConversation(item.id); await refreshRecentList();
+      if (item.id === state.conversationId) startNewConversation({ confirm: false });
+    });
+    li.append(open, rename, remove); recentList.append(li);
+  }
+}
+
+async function openConversation(id) {
+  try {
+    const item = await getConversation(id);
+    if (!item) return;
+    stopGeneration();
+    disposeAllMessages();
+    state.conversationId = item.id;
+    state.conversationTitle = item.title || '';
+    state.history = Array.isArray(item.messages) ? item.messages : [];
+    state.projectName = item.projectName || '';
+    state.svgString = '';
+    if (item.svg) {
+      try { state.svgString = sanitizeSVG(item.svg).svg; state.layers = parseLayers(sanitizeSVG(item.svg).root); }
+      catch (_) { state.layers = []; }
+    }
+    svgChip.hidden = !state.svgString;
+    svgChipName.textContent = state.projectName || 'SVG chargé';
+    for (const message of state.history) {
+      if ((message.type === 'svg' || message.type === 'animation') && message.svg) {
+        try { message.svg = sanitizeSVG(message.svg).svg; } catch (_) { message.svg = ''; }
+      }
+      renderMessage(message);
+    }
+    emptyState.hidden = state.history.length > 0;
+    if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false);
+    updateComposer();
+    await refreshRecentList();
+    scrollToLatest('auto');
+  } catch (_) { toast('Impossible d’ouvrir cette discussion.'); }
 }
 
 function updateGreeting() {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
-  const target = $('#welcome-greeting');
-  if (target) target.textContent = `${greeting}, Abilan`;
+  $('#welcome-greeting').textContent = `${greeting}, Abilan`;
+}
+
+function resizeToVisualViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  app.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
+  app.style.setProperty('--visual-viewport-top', `${viewport.offsetTop}px`);
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('./sw.js').then((registration) => {
+    const updateButton = $('#update-available');
+    const showUpdate = () => { if (registration.waiting) updateButton.hidden = false; };
+    showUpdate();
+    registration.addEventListener('updatefound', () => {
+      const installing = registration.installing;
+      installing?.addEventListener('statechange', () => { if (installing.state === 'installed' && navigator.serviceWorker.controller) showUpdate(); });
+    });
+    registration.update().catch(() => {});
+    updateButton.addEventListener('click', () => {
+      if (!registration.waiting) return;
+      state.allowUpdateReload = true;
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!state.allowUpdateReload) return;
+      state.allowUpdateReload = false;
+      window.location.reload();
+    });
+  }).catch(() => { /* l’application fonctionne également sans service worker */ });
+}
+
+function readInputFile(file) {
+  if (!file) return;
+  const looksLikeSVG = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+  if (!looksLikeSVG) { toast('Choisis un fichier SVG.'); return; }
+  if (file.size > SVG_LIMIT) { toast('Le fichier dépasse la limite de 2 Mo.'); return; }
+  const reader = new FileReader();
+  reader.onload = () => loadSVG(String(reader.result || ''), file.name);
+  reader.onerror = () => toast('Impossible de lire ce fichier.');
+  reader.readAsText(file);
+  fileInput.value = '';
+  if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false);
+}
+
+function importPastedSVG(event) {
+  const files = [...(event.clipboardData?.files || [])];
+  const svgFile = files.find((file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name));
+  if (svgFile) { event.preventDefault(); readInputFile(svgFile); return true; }
+  const text = event.clipboardData?.getData('text/plain') || event.clipboardData?.getData('text/html') || '';
+  if (/<svg[\s>]/i.test(text)) { event.preventDefault(); loadSVG(text, 'collage.svg'); return true; }
+  return false;
 }
 
 function initEvents() {
-  btnImport.addEventListener('click', () => fileInput.click());
-  btnImportSide.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => loadSVG(reader.result, file.name);
-    reader.readAsText(file);
-    fileInput.value = '';
-    setMobileSidebar(false);
+  $('#btn-import').addEventListener('click', () => fileInput.click());
+  $('#btn-import-side').addEventListener('click', () => { fileInput.click(); if (mobileSidebarQuery.matches) setMobileSidebar(false); });
+  $('#btn-import-required').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => readInputFile(fileInput.files?.[0]));
+  $('#svg-chip-clear').addEventListener('click', clearActiveSVG);
+  $('#btn-generate').addEventListener('click', () => handleGenerate());
+  $('#btn-stop').addEventListener('click', stopGeneration);
+  promptInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!$('#btn-generate').disabled) handleGenerate(); }
   });
-
-  svgChipClear.addEventListener('click', () => {
-    state.svgString = '';
-    state.svgElement = null;
-    state.layers = [];
-    killTimeline();
-    svgStage.innerHTML = '';
-    svgChip.hidden = true;
-    syncSendButton();
+  promptInput.addEventListener('input', () => {
+    promptInput.style.height = 'auto';
+    promptInput.style.height = `${Math.min(promptInput.scrollHeight, 200)}px`;
+    updateComposer();
   });
-
-  btnGenerate.addEventListener('click', handleGenerate);
-  aiPrompt.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (!btnGenerate.disabled) handleGenerate();
-    }
+  promptInput.addEventListener('paste', importPastedSVG);
+  document.addEventListener('paste', (event) => {
+    if (event.target !== promptInput) importPastedSVG(event);
   });
-  aiPrompt.addEventListener('input', () => {
-    aiPrompt.style.height = 'auto';
-    aiPrompt.style.height = Math.min(aiPrompt.scrollHeight, 200) + 'px';
-    syncSendButton();
-  });
-
-  btnSettings.addEventListener('click', openSettings);
-  $$('.modal-close').forEach((b) => b.addEventListener('click', closeSettings));
-  modalSettings.querySelector('.modal-backdrop').addEventListener('click', closeSettings);
+  $('#btn-settings').addEventListener('click', openSettings);
+  $$('.modal-close').forEach((button) => button.addEventListener('click', closeSettings));
+  $('.modal-backdrop', settingsModal).addEventListener('click', closeSettings);
   $('#btn-save-settings').addEventListener('click', saveSettingsFromUI);
-  $$('.provider-tab').forEach((t) => {
-    t.addEventListener('click', () => {
-      $$('.provider-tab').forEach((x) => {
-        x.classList.remove('active');
-        x.setAttribute('aria-selected', 'false');
-      });
-      t.classList.add('active');
-      t.setAttribute('aria-selected', 'true');
-      $$('.provider-panel').forEach((p) => {
-        p.classList.toggle('active', p.id === `provider-${t.dataset.provider}`);
-      });
-    });
+  $$('.provider-tab').forEach((tab) => tab.addEventListener('click', () => {
+    $$('.provider-tab').forEach((item) => { item.classList.remove('active'); item.setAttribute('aria-selected', 'false'); });
+    $$('.provider-panel').forEach((panel) => { panel.classList.remove('active'); panel.hidden = true; });
+    tab.classList.add('active'); tab.setAttribute('aria-selected', 'true');
+    const panel = $(`#provider-${tab.dataset.provider}`); panel.classList.add('active'); panel.hidden = false;
+  }));
+  sidebarToggle.addEventListener('click', () => {
+    if (mobileSidebarQuery.matches) setMobileSidebar(false);
+    else setDesktopSidebarCollapsed(!app.classList.contains('sidebar-collapsed'));
   });
-
-  btnSidebarToggle.addEventListener('click', () => setSidebarCollapsed(!app.classList.contains('sidebar-collapsed')));
-  btnMobileMenu.addEventListener('click', () => setMobileSidebar(!app.classList.contains('mobile-sidebar-open')));
-  sidebarBackdrop.addEventListener('click', () => setMobileSidebar(false));
-  btnNewChat.addEventListener('click', startNewConversation);
-  btnTheme.addEventListener('click', toggleTheme);
-  btnScrollBottom.addEventListener('click', () => scrollToLatest('smooth'));
+  mobileMenuButton.addEventListener('click', () => setMobileSidebar(!app.classList.contains('mobile-sidebar-open')));
+  $('#sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
+  $('#btn-new-chat').addEventListener('click', startNewConversation);
+  themeButton.addEventListener('click', toggleTheme);
+  $('#btn-scroll-bottom').addEventListener('click', () => scrollToLatest());
   chatFeed.addEventListener('scroll', updateScrollButton, { passive: true });
-  $$('.suggestion').forEach((button) => {
-    button.addEventListener('click', () => {
-      aiPrompt.value = button.dataset.prompt || '';
-      aiPrompt.dispatchEvent(new Event('input', { bubbles: true }));
-      aiPrompt.focus();
-    });
+  $$('.suggestion').forEach((button) => button.addEventListener('click', () => {
+    promptInput.value = button.dataset.prompt || '';
+    promptInput.dispatchEvent(new Event('input', { bubbles: true }));
+    promptInput.focus();
+  }));
+  $('#app').addEventListener('dragover', (event) => { event.preventDefault(); $('#drop-overlay').hidden = false; });
+  $('#app').addEventListener('dragleave', (event) => { if (!app.contains(event.relatedTarget)) $('#drop-overlay').hidden = true; });
+  $('#app').addEventListener('drop', (event) => {
+    event.preventDefault(); $('#drop-overlay').hidden = true;
+    const file = [...(event.dataTransfer?.files || [])].find((item) => item.type === 'image/svg+xml' || /\.svg$/i.test(item.name));
+    if (file) readInputFile(file);
+    else { const text = event.dataTransfer?.getData('text/plain') || ''; if (/<svg[\s>]/i.test(text)) loadSVG(text, 'depose.svg'); else toast('Dépose un fichier SVG ou du code SVG.'); }
   });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (!modalSettings.hidden) closeSettings();
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
+  mobileSidebarQuery.addEventListener?.('change', syncSidebarMode);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (readPref(THEME_KEY, 'system') === 'system') setTheme('system'); });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (!settingsModal.hidden) closeSettings();
       else if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false);
     }
-  });
-
-  document.addEventListener('paste', (e) => {
-    if (document.activeElement === aiPrompt) return;
-    const text = e.clipboardData?.getData('text') || '';
-    if (text.includes('<svg')) {
-      e.preventDefault();
-      loadSVG(text, 'pasted.svg');
+    if (event.key === 'Tab' && !settingsModal.hidden) {
+      const items = focusable(settingsDialog);
+      if (!items.length) { event.preventDefault(); settingsDialog.focus(); return; }
+      const first = items[0], last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    } else if (event.key === 'Tab' && app.classList.contains('mobile-sidebar-open') && mobileSidebarQuery.matches) {
+      const items = focusable(sidebar);
+      if (!items.length) return;
+      const first = items[0], last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   });
+  window.visualViewport?.addEventListener('resize', resizeToVisualViewport);
+  window.visualViewport?.addEventListener('scroll', resizeToVisualViewport);
 }
 
-setSidebarCollapsed(readPreference(SIDEBAR_KEY, 'false') === 'true');
-updateTheme();
-updateGreeting();
-if (window.matchMedia) {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
-    if (readPreference(THEME_KEY, 'system') === 'system') updateTheme('system');
-  });
+function migrateLegacyStorage() {
+  try {
+    if (!localStorage.getItem('nexus_ai_settings') && localStorage.getItem(LEGACY_SETTINGS_KEY)) loadSettings();
+  } catch (_) { /* stockage local désactivé */ }
 }
+
+migrateLegacyStorage();
+setTheme();
+updateGreeting();
+setDesktopSidebarCollapsed(readPref(SIDEBAR_KEY, 'false') === 'true');
+syncSidebarMode();
 initEvents();
+updateNetworkStatus();
+resizeToVisualViewport();
+refreshRecentList();
+registerServiceWorker();

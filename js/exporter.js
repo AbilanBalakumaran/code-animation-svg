@@ -1,165 +1,44 @@
-/**
- * SVG Motion Studio — Exporter utilities
- * Clean SVG, capture PNG, export standalone HTML
- */
-
-/**
- * Remove unnecessary metadata, comments, empty tags and Inkscape/Adobe leftovers.
- * @param {string} svgString
- * @returns {string}
- */
-export function cleanSVG(svgString) {
-  if (!svgString || typeof svgString !== 'string') return '';
-
-  let s = svgString;
-
-  // Remove XML declaration and DOCTYPE
-  s = s.replace(/<\?xml[^?]*\?>/gi, '');
-  s = s.replace(/<!DOCTYPE[^>]*>/gi, '');
-
-  // Remove HTML comments
-  s = s.replace(/<!--[\s\S]*?-->/g, '');
-
-  // Remove common editor namespaces and attributes
-  s = s.replace(/\s+xmlns:(inkscape|sodipodi|sketch|adobe|i|graph)="[^"]*"/gi, '');
-  s = s.replace(/\s+(inkscape|sodipodi|sketch|adobe):[a-zA-Z0-9_-]+="[^"]*"/gi, '');
-  s = s.replace(/\s+sodipodi:[a-zA-Z0-9_-]+="[^"]*"/gi, '');
-
-  // Remove empty <defs>, <metadata>, <title>, <desc> that are empty or only whitespace
-  s = s.replace(/<(metadata|title|desc)[^>]*>[\s]*<\/\1>/gi, '');
-  s = s.replace(/<(metadata|title|desc)[^>]*\/>/gi, '');
-
-  // Remove empty groups
-  s = s.replace(/<g[^>]*>\s*<\/g>/gi, '');
-
-  // Collapse multiple whitespace / newlines
-  s = s.replace(/\n\s*\n/g, '\n');
-  s = s.replace(/[ \t]{2,}/g, ' ');
-
-  // Trim
-  s = s.trim();
-
-  return s;
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-/**
- * Capture the current visual state of an SVG element as a PNG data URL.
- * @param {SVGElement} svgEl
- * @param {number} [scale=2]
- * @returns {Promise<string>} data:image/png;base64,...
- */
-export function captureSVGToPNG(svgEl, scale = 2) {
-  return new Promise((resolve, reject) => {
-    if (!svgEl || !(svgEl instanceof SVGElement)) {
-      reject(new Error('Élément SVG invalide'));
-      return;
-    }
-
-    try {
-      const clone = svgEl.cloneNode(true);
-
-      // Ensure dimensions
-      let width = svgEl.viewBox?.baseVal?.width || svgEl.clientWidth || 800;
-      let height = svgEl.viewBox?.baseVal?.height || svgEl.clientHeight || 450;
-
-      if (!width || !height) {
-        const bbox = svgEl.getBBox();
-        width = bbox.width || 800;
-        height = bbox.height || 450;
-      }
-
-      clone.setAttribute('width', width);
-      clone.setAttribute('height', height);
-      if (!clone.getAttribute('xmlns')) {
-        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      }
-
-      const serializer = new XMLSerializer();
-      const svgStr = serializer.serializeToString(clone);
-      const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(svgBlob);
-
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = width * scale;
-        canvas.height = height * scale;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#0c1228';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(url);
-        try {
-          const dataUrl = canvas.toDataURL('image/png');
-          resolve(dataUrl);
-        } catch (e) {
-          reject(e);
-        }
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('Échec du chargement de l\'image SVG'));
-      };
-      img.src = url;
-    } catch (err) {
-      reject(err);
-    }
-  });
+function jsonForScript(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 }
 
-/**
- * Build a standalone HTML file containing the SVG + GSAP CDN + animation code.
- * @param {string} svgMarkup
- * @param {string} gsapCode
- * @param {string} [title='SVG Animation']
- * @returns {string} full HTML document
- */
-export function buildStandaloneHTML(svgMarkup, gsapCode, title = 'SVG Animation') {
-  const safeTitle = (title || 'SVG Animation').replace(/[<>&"]/g, '');
-  const code = (gsapCode || '').trim();
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeTitle}</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { height: 100%; background: #0c1228; display: flex; align-items: center; justify-content: center; }
-    #stage { width: 100%; max-width: 960px; padding: 20px; }
-    #stage svg { width: 100%; height: auto; display: block; }
-  </style>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"><\/script>
-</head>
-<body>
-  <div id="stage">
-${svgMarkup}
-  </div>
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      const tl = gsap.timeline({ repeat: -1, defaults: { ease: 'power2.out' } });
-${code.split('\n').map(l => '      ' + l).join('\n')}
-    });
-  <\/script>
-</body>
-</html>`;
+export function buildStandaloneHTML(svgMarkup, gsapCode, title = 'Animation SVG', gsapSource = '') {
+  const safeTitle = escapeHTML(title || 'Animation SVG');
+  const payload = jsonForScript({ svg: svgMarkup, code: gsapCode, gsapSource });
+  return `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${safeTitle}</title>
+<style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#F8FAFC;color:#1A1F26;font:16px system-ui,sans-serif}main{width:min(100%,1000px);margin:auto;padding:24px}iframe{display:block;width:100%;height:min(72vh,680px);min-height:280px;border:1px solid #DDE3EA;border-radius:12px;background:#fff}</style></head>
+<body><main><h1>${safeTitle}</h1><iframe title="Aperçu isolé de l’animation" sandbox="allow-scripts"></iframe></main>
+<script type="application/json" id="nexus-payload">${payload}</script>
+<script>
+(() => {
+  const payload = JSON.parse(document.getElementById('nexus-payload').textContent);
+  const frame = document.querySelector('iframe');
+  const childPayload = JSON.stringify(payload).replace(/</g, '\\u003c');
+  const child = [
+    '<!doctype html><html lang="fr"><head><meta charset="utf-8">',
+    '<style>html,body{margin:0;width:100%;height:100%;display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style></head><body><div id="stage"></div>',
+    '<script>const payload=', childPayload,
+    ';const policy=document.createElement("meta");policy.httpEquiv="Content-Security-Policy";const q=String.fromCharCode(39);policy.content="default-src "+q+"none"+q+";script-src "+q+"unsafe-inline"+q+" "+q+"unsafe-eval"+q+";style-src "+q+"unsafe-inline"+q+";img-src data: blob:;font-src data:;connect-src "+q+"none"+q+";object-src "+q+"none"+q+";base-uri "+q+"none"+q;document.head.prepend(policy);const stage=document.getElementById("stage");const xml=new DOMParser().parseFromString(payload.svg,"image/svg+xml");const svg=xml.documentElement;if(!svg||svg.localName!=="svg")throw Error("SVG invalide");document.adoptNode(svg);svg.removeAttribute("width");svg.removeAttribute("height");stage.append(svg);const engine=document.createElement("script");engine.textContent=payload.gsapSource;document.head.append(engine);const tl=gsap.timeline({repeat:-1});new Function("tl","gsap","svgRoot",payload.code)(tl,gsap,svg);',
+    '</' + 'script></body></html>'
+  ].join('');
+  frame.srcdoc = child;
+})();
+</script></body></html>`;
 }
 
-/**
- * Trigger a file download in the browser.
- * @param {string} content
- * @param {string} filename
- * @param {string} [mime='text/html']
- */
-export function downloadFile(content, filename, mime = 'text/html') {
+export function downloadFile(content, filename, mime = 'text/html;charset=utf-8') {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
