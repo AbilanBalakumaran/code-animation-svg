@@ -1,42 +1,20 @@
 {
-  "name": "Nexus",
+  "id": "./index.html",
+  "name": "Nexus — assistant d’animation SVG",
   "short_name": "Nexus",
-  "description": "Nexus — chatbot d’animation SVG, style anime",
+  "description": "Assistant de création d’animations SVG",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a1628",
-  "theme_color": "#0a1628",
+  "background_color": "#F8FAFC",
+  "theme_color": "#F8FAFC",
   "lang": "fr",
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
-  "categories": [
-    "design",
-    "entertainment",
-    "utilities"
-  ]
+  "categories": ["design", "entertainment", "utilities"]
 }
