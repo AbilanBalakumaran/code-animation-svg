@@ -480,7 +480,7 @@ function focusable(root) {
 
 function openSettings() {
   if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false, { focus: false });
-  state.settingsReturnFocus = mobileSidebarQuery.matches ? mobileMenuButton : document.activeElement;
+  state.settingsReturnFocus = isMobileNavigation() ? mobileMenuButton : document.activeElement;
   const settings = loadSettings();
   $('#gemini-key').value = settings.geminiKey;
   $('#gemini-model').value = settings.geminiModel || DEFAULT_GEMINI_MODEL;
@@ -545,23 +545,38 @@ function setDesktopSidebarCollapsed(collapsed) {
 }
 
 let sidebarPlaceholder = null;
+const isMobileNavigation = () => mobileSidebarQuery.matches || isStandalonePWA;
 
 function setMobileSidebar(open, { focus = true } = {}) {
   const backdrop = $('#sidebar-backdrop');
-  if (open && mobileSidebarQuery.matches) {
+  if (open && isMobileNavigation()) {
     if (!sidebarPlaceholder) {
       sidebarPlaceholder = document.createComment('nexus-sidebar-home');
       sidebar.parentNode.insertBefore(sidebarPlaceholder, sidebar);
     }
-    document.body.append(backdrop);
-    document.body.append(sidebar);
+    document.body.append(backdrop, sidebar);
     document.body.classList.add('mobile-sidebar-portal-open');
+    // Inline important styles make the overlay independent of iOS PWA stacking contexts.
+    Object.entries({
+      position: 'fixed', inset: '0 auto 0 0',
+      width: 'min(300px, calc(100vw - 56px))', height: '100dvh',
+      'max-height': 'none', 'z-index': '2147483647',
+      transform: 'translate3d(0,0,0)', visibility: 'visible',
+      display: 'flex', 'pointer-events': 'auto', 'overflow-y': 'auto'
+    }).forEach(([key, value]) => sidebar.style.setProperty(key, value, 'important'));
+    Object.entries({
+      position: 'fixed', inset: '0', width: '100vw', height: '100dvh',
+      'z-index': '2147483646', display: 'block', 'pointer-events': 'auto',
+      background: 'rgb(0 0 0 / 42%)', border: '0', 'border-radius': '0'
+    }).forEach(([key, value]) => backdrop.style.setProperty(key, value, 'important'));
   } else if (!open && sidebarPlaceholder) {
     sidebarPlaceholder.parentNode.insertBefore(sidebar, sidebarPlaceholder);
     sidebarPlaceholder.remove();
     sidebarPlaceholder = null;
     app.append(backdrop);
     document.body.classList.remove('mobile-sidebar-portal-open');
+    sidebar.removeAttribute('style');
+    backdrop.removeAttribute('style');
   }
   app.classList.toggle('mobile-sidebar-open', open);
   backdrop.hidden = !open;
@@ -589,7 +604,7 @@ function setMobileSidebar(open, { focus = true } = {}) {
 }
 
 function syncSidebarMode() {
-  if (mobileSidebarQuery.matches) {
+  if (isMobileNavigation()) {
     const open = app.classList.contains('mobile-sidebar-open');
     sidebar.inert = !open;
     chatMain.inert = open;
@@ -816,7 +831,7 @@ function initEvents() {
     const panel = $(`#provider-${tab.dataset.provider}`); panel.classList.add('active'); panel.hidden = false;
   }));
   sidebarToggle.addEventListener('click', () => {
-    if (mobileSidebarQuery.matches) setMobileSidebar(false);
+    if (isMobileNavigation()) setMobileSidebar(false);
     else setDesktopSidebarCollapsed(!app.classList.contains('sidebar-collapsed'));
   });
   mobileMenuButton.addEventListener('click', () => setMobileSidebar(!app.classList.contains('mobile-sidebar-open')));
@@ -853,7 +868,7 @@ function initEvents() {
       const first = items[0], last = items.at(-1);
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    } else if (event.key === 'Tab' && app.classList.contains('mobile-sidebar-open') && mobileSidebarQuery.matches) {
+    } else if (event.key === 'Tab' && app.classList.contains('mobile-sidebar-open') && isMobileNavigation()) {
       const items = focusable(sidebar);
       if (!items.length) return;
       const first = items[0], last = items.at(-1);
