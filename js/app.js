@@ -563,15 +563,19 @@ function setMobileSidebar(open, { focus = true } = {}) {
     if (themeMeta) themeMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg-sidebar').trim();
     // Inline important styles make the overlay independent of iOS PWA stacking contexts.
     Object.entries({
-      position: 'fixed', inset: '0 auto 0 0',
-      width: 'min(300px, calc(100vw - 56px))', height: '100dvh',
-      'max-height': 'none', 'z-index': '2147483647',
-      transform: 'translate3d(0,0,0)', visibility: 'visible',
-      display: 'flex', 'pointer-events': 'auto', 'overflow-y': 'auto'
+      position: 'fixed', top: 'env(safe-area-inset-top, 0px)', right: 'auto',
+      bottom: '0', left: '0', width: 'min(300px, calc(100vw - 56px))',
+      height: 'auto', 'min-height': '0', 'max-height': '100dvh',
+      'z-index': '2147483647', transform: 'translate3d(0,0,0)',
+      visibility: 'visible', display: 'flex', 'pointer-events': 'auto',
+      'overflow-x': 'hidden', 'overflow-y': 'auto',
+      '-webkit-overflow-scrolling': 'touch', 'overscroll-behavior': 'contain',
+      'touch-action': 'pan-y'
     }).forEach(([key, value]) => sidebar.style.setProperty(key, value, 'important'));
     Object.entries({
-      position: 'fixed', inset: '0', width: '100vw', height: '100dvh',
-      'z-index': '2147483646', display: 'block', 'pointer-events': 'auto',
+      position: 'fixed', top: '0', right: '0', bottom: '0', left: '0',
+      width: '100vw', height: '100dvh', 'z-index': '2147483646',
+      display: 'block', 'pointer-events': 'auto', 'touch-action': 'manipulation',
       background: 'rgb(0 0 0 / 42%)', border: '0', 'border-radius': '0'
     }).forEach(([key, value]) => backdrop.style.setProperty(key, value, 'important'));
   } else if (!open && sidebarPlaceholder) {
@@ -606,8 +610,8 @@ function setMobileSidebar(open, { focus = true } = {}) {
   sidebarToggle.setAttribute('aria-label', open ? 'Fermer la navigation' : 'Navigation masquée');
   sidebarToggle.title = open ? 'Fermer la navigation' : 'Navigation masquée';
   if (focus) {
-    if (open) $('#btn-new-chat').focus();
-    else mobileMenuButton.focus();
+    if (open) $('#btn-new-chat').focus({ preventScroll: true });
+    else mobileMenuButton.focus({ preventScroll: true });
   }
 }
 
