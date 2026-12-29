@@ -544,10 +544,28 @@ function setDesktopSidebarCollapsed(collapsed) {
   try { localStorage.setItem(SIDEBAR_KEY, String(collapsed)); } catch (_) { /* préférence non persistée */ }
 }
 
+let sidebarPlaceholder = null;
+
 function setMobileSidebar(open, { focus = true } = {}) {
+  const backdrop = $('#sidebar-backdrop');
+  if (open && mobileSidebarQuery.matches) {
+    if (!sidebarPlaceholder) {
+      sidebarPlaceholder = document.createComment('nexus-sidebar-home');
+      sidebar.parentNode.insertBefore(sidebarPlaceholder, sidebar);
+    }
+    document.body.append(sidebar);
+    document.body.append(backdrop);
+    document.documentElement.classList.add('mobile-sidebar-portal-open');
+  } else if (!open && sidebarPlaceholder) {
+    sidebarPlaceholder.parentNode.insertBefore(sidebar, sidebarPlaceholder);
+    sidebarPlaceholder.remove();
+    sidebarPlaceholder = null;
+    app.append(backdrop);
+    document.documentElement.classList.remove('mobile-sidebar-portal-open');
+  }
   app.classList.toggle('mobile-sidebar-open', open);
-  $('#sidebar-backdrop').hidden = !open;
-  $('#sidebar-backdrop').tabIndex = -1;
+  backdrop.hidden = !open;
+  backdrop.tabIndex = -1;
   sidebar.inert = !open;
   chatMain.inert = open;
   if (open) {
@@ -580,6 +598,7 @@ function syncSidebarMode() {
     if (open) { sidebar.setAttribute('role', 'dialog'); sidebar.setAttribute('aria-modal', 'true'); }
     else { sidebar.removeAttribute('role'); sidebar.removeAttribute('aria-modal'); }
   } else {
+    if (sidebarPlaceholder) setMobileSidebar(false, { focus: false });
     app.classList.remove('mobile-sidebar-open');
     $('#sidebar-backdrop').hidden = true;
     sidebar.inert = false;
