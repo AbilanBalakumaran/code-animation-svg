@@ -1,4 +1,7 @@
 import DOMPurify from '../vendor/purify-3.5.2.es.mjs';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { Keyboard, KeyboardResize } from '@capacitor/keyboard';
 import { DEFAULT_GEMINI_MODEL, REQUEST_TIMEOUT_MS } from './config.js';
 import { generateAnimation, loadSettings, saveSettings } from './ai.js';
 import { buildStandaloneHTML, downloadFile } from './exporter.js';
@@ -7,8 +10,21 @@ import { deleteConversation, getConversation, listConversations, saveConversatio
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const app = $('#app');
-const isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isNativeApp = Capacitor.isNativePlatform();
+if (isNativeApp) document.documentElement.classList.add('capacitor-native');
+const isStandalonePWA = !isNativeApp && (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
 document.documentElement.classList.toggle('pwa-standalone', isStandalonePWA);
+
+function syncNativeSystemUI(theme = document.documentElement.dataset.theme || 'light') {
+  if (!isNativeApp) return;
+  StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+  StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light }).catch(() => {});
+}
+
+if (isNativeApp) {
+  Keyboard.setResizeMode({ mode: KeyboardResize.Native }).catch(() => {});
+  syncNativeSystemUI();
+}
 const sidebar = $('#app-sidebar');
 const chatMain = $('#chat-main');
 const chatFeed = $('#chat-messages');
@@ -112,6 +128,7 @@ function setTheme(mode = readPref(THEME_KEY, 'system')) {
   app.dataset.theme = resolved;
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = resolved === 'dark' ? '#1B1F24' : '#F8FAFC';
+  syncNativeSystemUI(resolved);
   const names = { system: 'système', light: 'clair', dark: 'sombre' };
   themeButton.setAttribute('aria-label', `Thème : ${names[mode]}. Changer le thème`);
   themeButton.title = `Thème : ${names[mode]}`;
@@ -689,7 +706,7 @@ function resizeToVisualViewport() {
 }
 
 function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return;
+  if (isNativeApp || !('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('./sw.js').then((registration) => {
     const updateButton = $('#update-available');
     const showUpdate = () => { if (registration.waiting) updateButton.hidden = false; };

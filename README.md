@@ -1,41 +1,95 @@
 # Nexus — animations SVG
 
-Nexus est une application statique (HTML, CSS et JavaScript natif) pour importer un SVG, demander une animation à une IA, la prévisualiser, gérer des discussions récentes et exporter un fichier HTML autonome. Aucun compte ni serveur Nexus n’est requis.
+Nexus partage une seule interface HTML/CSS/JavaScript entre le Web, la PWA et les applications natives iOS/Android.
 
-## Utilisation
+## Web et PWA
 
-1. Ouvre l’application et importe un fichier `.svg`, dépose-le dans la fenêtre ou colle son code.
-2. Décris l’animation souhaitée ou choisis une suggestion, puis lance la génération.
-3. Utilise les commandes de lecture/pause, de rejeu, de copie du code et de téléchargement HTML sous la réponse.
-4. Les discussions sont enregistrées localement dans IndexedDB. Elles peuvent être rouvertes, renommées ou supprimées depuis « Récents ».
-5. Les paramètres IA s’ouvrent depuis la barre latérale. Le modèle Gemini par défaut est `gemini-3.6-flash`; une ancienne configuration `gemini-2.0-flash` est migrée automatiquement.
-
-La clé Gemini est enregistrée dans le stockage local de ce navigateur et envoyée directement à l’API Google. Nexus ne fournit ni proxy ni coffre-fort de secrets : protège l’accès à ton profil de navigateur. Une option de fournisseur local compatible avec l’API OpenAI est également disponible.
-
-## Lancer en local
-
-Depuis la racine du dépôt, démarre un serveur HTTP, par exemple :
+La version Web reste publiée avec GitHub Pages depuis la branche `main`, dossier `/ (root)`. Pour lancer le projet sans compilation :
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Puis ouvre `http://localhost:8000/`. Un serveur est nécessaire pour les modules JavaScript, le service worker et la PWA. Le fournisseur IA local peut aussi imposer une configuration CORS du serveur Ollama ou LM Studio.
+Ouvre ensuite `http://localhost:8000/`.
 
-## GitHub Pages et PWA
+## Applications natives avec Capacitor
 
-Pour publier, configure GitHub Pages sur la branche `main`, dossier `/ (root)`. Une fois les fichiers chargés en ligne, l’application peut être installée depuis le navigateur. Le service worker précache l’interface, GSAP, DOMPurify, les polices et les icônes; l’IA et les autres appels réseau restent indisponibles hors ligne. Une mise à jour installée est proposée dans l’interface avant le rechargement.
+La couche native utilise Capacitor 9. Le dossier Web natif est généré dans `www/` par le script de build : les fichiers de l'application y sont copiés et le point d'entrée JavaScript est regroupé avec esbuild. La version GitHub Pages continue à utiliser directement les fichiers sources et son service worker ; le service worker est désactivé dans les conteneurs natifs.
 
-## Sécurité et aperçu
+### Prérequis
 
-Les SVG importés sont assainis avec DOMPurify 3.5.2 (profil SVG), puis filtrés pour écarter les gestionnaires d’événements, `foreignObject` et les ressources ou CSS externes. Les aperçus et le code GSAP généré s’exécutent dans des iframes sandboxées à origine opaque, sans accès au document ou au stockage de l’application et sans connexion réseau. Le code reste du code exécutable : relis-le avant de le télécharger ou de le partager.
+- Node.js 24 ou supérieur.
+- Android : Android Studio et le SDK Android.
+- iOS : macOS, Xcode et les outils en ligne de commande Xcode. La compilation et la signature d'une application iPhone distribuable nécessitent l'environnement Apple et un compte Apple Developer pour la distribution.
 
-GSAP 3.12.5, DOMPurify 3.5.2 et les polices WOFF2 sont hébergés dans le dépôt pour éviter les CDN à l’exécution. Les licences des polices sont dans `fonts/`.
+### Installer les dépendances
 
-## Structure
+```bash
+npm install
+```
 
-- `index.html`, `css/style.css` — interface et styles
-- `js/` — application, génération IA, stockage local et export HTML
-- `preview-frame.html` — aperçu sandboxé
-- `sw.js`, `manifest.json`, `icons/` — PWA, cache et icônes
-- `vendor/`, `fonts/` — dépendances locales et polices
+### Générer les projets natifs
+
+```bash
+npm run build
+npx cap add android
+npx cap add ios
+npx cap sync
+```
+
+Les commandes `cap add` ne sont à exécuter qu'une seule fois par plateforme. Les dossiers `android/` et `ios/` sont créés localement par Capacitor.
+
+### Ouvrir les projets
+
+```bash
+npx cap open android
+npx cap open ios
+```
+
+Après une modification du code Web, exécute :
+
+```bash
+npm run cap:sync
+``
+
+Puis relance l'application depuis Android Studio ou Xcode.
+
+### Construction Android
+
+```bash
+npm run build
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+L'APK de débogage est généré dans `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Construction iOS
+
+Sur macOS :
+
+```bash
+npm run build
+npx cap sync ios
+npx cap open ios
+```
+
+Dans Xcode, sélectionne la cible `App`, configure la signature avec ton équipe Apple, puis lance sur un simulateur ou un iPhone connecté. Pour distribuer sur l'App Store, il faudra compléter les métadonnées, les icônes et la signature de distribution.
+
+## Architecture
+
+- `index.html`, `css/style.css` : interface partagée.
+- `js/` : logique de l'application, IA, stockage local et export.
+- `capacitor.config.ts` : identité et configuration du conteneur natif.
+- `scripts/build.mjs` : préparation autonome du dossier Web natif.
+- `www/` : sortie générée, non versionnée.
+- `android/` et `ios/` : projets natifs générés par Capacitor, non versionnés par défaut.
+
+Capacitor gère l'intégration avec les barres système et le clavier via ses plugins natifs. Les zones de sécurité iOS/Android sont prises en compte par les règles CSS dédiées à `html.capacitor-native`. Il s'agit d'une application Web embarquée dans un conteneur natif, et non d'une réécriture des écrans en Swift ou Kotlin.
+
+## Données et sécurité
+
+Les discussions restent stockées localement dans IndexedDB. La clé Gemini est enregistrée dans le stockage local du navigateur/appareil et envoyée directement à l'API Google. Nexus ne fournit ni proxy ni coffre-fort de secrets : protège l'accès à ton appareil. Une option de fournisseur local compatible avec l'API OpenAI est également disponible.
+
+Les SVG importés sont assainis avec DOMPurify, puis filtrés. Les aperçus et les animations s'exécutent dans des iframes sandboxées. Le code généré reste du code exécutable : relis-le avant de le télécharger ou de le partager.

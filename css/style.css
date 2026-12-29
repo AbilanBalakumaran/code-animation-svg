@@ -498,3 +498,77 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
     )!important;
   }
 }
+
+
+/* Capacitor native shell: use the full WebView and let the native safe areas
+   reserve space for system bars. The drawer itself paints through to the
+   bottom safe area instead of ending at the old browser viewport boundary. */
+html.capacitor-native,
+html.capacitor-native body {
+  width:100%;
+  height:100%;
+  min-height:100%;
+  margin:0;
+  overflow:hidden;
+  background:var(--bg);
+}
+html.capacitor-native #app.chat-app {
+  position:relative;
+  top:0;
+  width:100%;
+  height:100vh;
+  height:100dvh;
+  min-height:100dvh;
+  padding:0;
+  overflow:hidden;
+}
+html.capacitor-native .chat-topbar {
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  min-height:calc(58px + env(safe-area-inset-top,0px));
+  flex-basis:calc(58px + env(safe-area-inset-top,0px));
+}
+html.capacitor-native .composer-area {
+  padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+}
+@media(max-width:767px) {
+  html.capacitor-native #app.chat-app .sidebar {
+    position:absolute!important;
+    top:0!important;
+    left:0!important;
+    right:auto!important;
+    bottom:0!important;
+    height:100%!important;
+    width:min(300px,calc(100vw - 56px))!important;
+    max-width:300px!important;
+    padding-top:calc(14px + env(safe-area-inset-top,0px))!important;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;
+    z-index:90!important;
+    transform:translateX(-105%)!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+  }
+  html.capacitor-native #app.chat-app.mobile-sidebar-open .sidebar {
+    transform:translateX(0)!important;
+    visibility:visible!important;
+    pointer-events:auto!important;
+  }
+  html.capacitor-native #app.chat-app .sidebar-backdrop:not([hidden]) {
+    position:absolute!important;
+    inset:0!important;
+    z-index:80!important;
+    display:block!important;
+  }
+  html.capacitor-native #app.chat-app #chat-main {
+    position:relative;
+    z-index:1;
+    min-height:0;
+  }
+  html.capacitor-native .chat-area {
+    min-height:0;
+    flex:1 1 auto;
+  }
+  html.capacitor-native .chat-feed {
+    padding-bottom:calc(190px + env(safe-area-inset-bottom,0px));
+  }
+}
