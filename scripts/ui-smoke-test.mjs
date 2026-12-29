@@ -74,17 +74,17 @@ for(const vp of viewports){
         const b=await page.locator('#btn-mobile-menu').boundingBox();
         assert(b&&b.width>=40&&b.height>=40,'hamburger absent ou trop petit');
         if(name==='firefox') await page.locator('#btn-mobile-menu').click();
-        else await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+        else await page.locator('#btn-mobile-menu').tap();
         await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
         const side=await page.locator('#app-sidebar').boundingBox();
-        assert(side&&side.x>=-1&&side.width<=301&&side.right<=vp.width+1,'sidebar shifted '+JSON.stringify(side));
+        assert(side&&side.x>=-1&&side.width<=301&&side.x+side.width<=vp.width+1,'sidebar shifted '+JSON.stringify(side));
         assert(await page.locator('#app-sidebar').evaluate(e=>e.parentElement===document.body),'sidebar portal not attached to body');
       });
       await test(name+'/'+vp.name+' paramètres et test connexion',async()=>{
         await page.locator('#btn-settings').click();
         await page.locator('#modal-settings').waitFor({state:'visible'});
         const d=await page.locator('.modal-dialog').boundingBox();
-        assert(d&&d.x>=-1&&d.right<=vp.width+1,'settings dialog outside viewport '+JSON.stringify(d));
+        assert(d&&d.x>=-1&&d.x+d.width<=vp.width+1,'settings dialog outside viewport '+JSON.stringify(d));
         await page.locator('#cloudflare-api-url').fill('https://nexus-api.mangateamz2.workers.dev');
         await page.locator('#btn-test-cloudflare').click();
         await page.locator('#cloudflare-connection-status').filter({hasText:'Connecté'}).waitFor({timeout:5000});
@@ -106,10 +106,10 @@ for(const vp of viewports){
         const side=page.locator('#app-sidebar');
         assert((await side.boundingBox()).width>=250,'sidebar desktop absent');
         await page.locator('#btn-sidebar-toggle').click();
-        await page.waitForFunction(()=>document.querySelector('#app').classList.contains('sidebar-collapsed'));
+        await page.waitForFunction(()=>document.querySelector('#app').classList.contains('sidebar-collapsed')&&document.querySelector('#app-sidebar').getBoundingClientRect().width<=60);
         assert((await side.boundingBox()).width<=60,'sidebar not collapsed');
         await page.locator('#btn-sidebar-toggle').click();
-        await page.waitForFunction(()=>!document.querySelector('#app').classList.contains('sidebar-collapsed'));
+        await page.waitForFunction(()=>!document.querySelector('#app').classList.contains('sidebar-collapsed')&&document.querySelector('#app-sidebar').getBoundingClientRect().width>=250);
         assert((await side.boundingBox()).width>=250,'sidebar did not expand');
       });
       await test(name+'/'+vp.name+' paramètres desktop',async()=>{
@@ -174,11 +174,11 @@ if(name==='chromium'||name==='webkit'){
   await page.waitForFunction(()=>document.documentElement.classList.contains('pwa-standalone'));
   await test(name+'/PWA standalone : composer et hamburger',async()=>{
     const c=await page.locator('.composer-card').boundingBox();
-    assert(c&&c.y>=0&&c.bottom<=844+1,'composer clipped '+JSON.stringify(c));
+    assert(c&&c.y>=0&&c.y+c.height<=844+1,'composer clipped '+JSON.stringify(c));
     await page.locator('#btn-mobile-menu').click();
     await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
     const s=await page.locator('#app-sidebar').boundingBox();
-    assert(s&&s.x>=-1&&s.right<=390+1,'sidebar PWA shifted '+JSON.stringify(s));
+    assert(s&&s.x>=-1&&s.x+s.width<=390+1,'sidebar PWA shifted '+JSON.stringify(s));
   });
   await page.screenshot({path:'test-results/'+name+'/pwa-standalone-phone.png'});
   await context.close();
