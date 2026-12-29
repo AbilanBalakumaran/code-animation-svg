@@ -97,7 +97,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
   .composer-area{
     position:sticky;
     bottom:0;
-    padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+    padding:0 8px env(safe-area-inset-bottom);
     background:var(--bg);
   }
   .composer-card{width:100%;padding:9px;border-radius:20px}
