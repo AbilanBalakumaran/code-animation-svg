@@ -530,9 +530,10 @@ function readPref(key, fallback) {
 }
 
 function toggleTheme() {
-  const modes = ['system', 'light', 'dark'];
-  const current = readPref(THEME_KEY, 'system');
-  const next = modes[(modes.indexOf(current) + 1) % modes.length];
+  // A theme button must visibly change the interface on the first activation,
+  // even when the initial preference is "system".
+  const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* préférence non persistée */ }
   setTheme(next);
 }
@@ -860,19 +861,11 @@ function initEvents() {
     if (isMobileNavigation()) setMobileSidebar(false);
     else setDesktopSidebarCollapsed(!app.classList.contains('sidebar-collapsed'));
   });
-  // Open the mobile navigation on pointer press (touch, pen or mouse).
-  // Keep click support for keyboard and assistive-technology activation.
-  const toggleMobileNavigation = () => {
+  // Use the native button click event for mouse, touch and keyboard activation.
+  // Browsers synthesize this event from real taps, including installed PWAs.
+  mobileMenuButton.addEventListener('click', () => {
     if (!isMobileNavigation()) return;
     setMobileSidebar(!app.classList.contains('mobile-sidebar-open'));
-  };
-  mobileMenuButton.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    event.preventDefault();
-    toggleMobileNavigation();
-  });
-  mobileMenuButton.addEventListener('click', (event) => {
-    if (event.detail === 0) toggleMobileNavigation();
   });
   $('#sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
   $('#btn-new-chat').addEventListener('click', startNewConversation);
