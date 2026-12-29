@@ -38,7 +38,7 @@ async function metrics(page,vp){
   const m=await page.evaluate(()=>{
     const r=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return {x:b.x,y:b.y,left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};};
     const buttons=[...document.querySelectorAll('button:not([hidden])')].filter(e=>getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden').map(e=>{const b=e.getBoundingClientRect();return {text:e.getAttribute('aria-label')||e.textContent.trim().slice(0,30),left:b.left,right:b.right,width:b.width,height:b.height};});
-    return {docWidth:document.documentElement.scrollWidth,app:r('#app'),main:r('#chat-main'),sidebar:r('#app-sidebar'),menu:r('#btn-mobile-menu'),composer:r('.composer-card'),prompt:r('#ai-prompt'),attach:r('#btn-import'),send:r('#btn-generate'),buttons,htmlClass:document.documentElement.className};
+    return {docWidth:document.documentElement.scrollWidth,app:r('#app'),main:r('#chat-main'),sidebar:r('#app-sidebar'),menu:r('#btn-mobile-menu'),composer:r('.composer-card'),prompt:r('#ai-prompt'),attach:r('#btn-import'),send:r('#btn-generate'),fileHint:r('.composer-file-hint'),buttons,htmlClass:document.documentElement.className};
   });
   assert(m.docWidth<=vp.width+1,'horizontal overflow '+m.docWidth+'>'+vp.width);
   for(const b of m.buttons) if(b.width>0&&b.height>0) assert(b.left>=-1&&b.right<=vp.width+1,'button outside viewport '+JSON.stringify(b));
@@ -46,6 +46,11 @@ async function metrics(page,vp){
     assert(!overlap(m.prompt,m.attach),'attach overlaps prompt');
     assert(!overlap(m.prompt,m.send),'send overlaps prompt');
     assert(m.attach.width>=36&&m.send.width>=36,'composer button touch target too small');
+    assert(Math.abs(m.attach.top-m.send.top)<=6,'attach and send buttons are not on the same row');
+    if(m.fileHint&&m.fileHint.height>0){
+      assert(m.fileHint.height<=22,'desktop file hint wraps vertically: '+JSON.stringify(m.fileHint));
+      assert(Math.abs(m.fileHint.top-m.attach.top)<=8,'desktop file hint is not aligned with attach button');
+    }
   }
   return m;
 }
@@ -79,6 +84,7 @@ for(const vp of viewports){
         const side=await page.locator('#app-sidebar').boundingBox();
         assert(side&&side.x>=-1&&side.width<=301&&side.x+side.width<=vp.width+1,'sidebar shifted '+JSON.stringify(side));
         assert(await page.locator('#app-sidebar').evaluate(e=>e.parentElement===document.body),'sidebar portal not attached to body');
+        await page.screenshot({path:'test-results/'+name+'/'+vp.name+'-menu-open.png'});
       });
       await test(name+'/'+vp.name+' paramètres et test connexion',async()=>{
         await page.locator('#btn-settings').click();
@@ -179,6 +185,7 @@ if(name==='chromium'||name==='webkit'){
     await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
     const s=await page.locator('#app-sidebar').boundingBox();
     assert(s&&s.x>=-1&&s.x+s.width<=390+1,'sidebar PWA shifted '+JSON.stringify(s));
+    await page.screenshot({path:'test-results/'+name+'/pwa-standalone-menu-open.png'});
   });
   await page.screenshot({path:'test-results/'+name+'/pwa-standalone-phone.png'});
   await context.close();
