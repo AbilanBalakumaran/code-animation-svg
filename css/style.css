@@ -457,7 +457,7 @@ html.mobile-sidebar-portal-open body {
   #svg-chip{
     position:absolute;
     left:50%;
-    bottom:calc(64px + env(safe-area-inset-bottom, 0px));
+    bottom:calc(92px + env(safe-area-inset-bottom, 0px));
     z-index:7;
     margin:0;
     transform:translateX(-50%);
