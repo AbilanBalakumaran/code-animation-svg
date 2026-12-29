@@ -119,7 +119,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 
 
 /* PWA installée : hauteur de fenêtre réelle et compositeur au ras du bas. */
-html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0}
+html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:max(28px,calc(env(safe-area-inset-bottom, 0px) + 20px))}
 @media(max-width:767px){
   /* iOS PWA: position the composer against the screen, not the chat column. */
   html.pwa-standalone .chat-area{position:relative;min-height:0;flex:1 1 auto;padding-bottom:0}
