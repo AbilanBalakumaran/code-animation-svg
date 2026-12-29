@@ -860,12 +860,19 @@ function initEvents() {
     if (isMobileNavigation()) setMobileSidebar(false);
     else setDesktopSidebarCollapsed(!app.classList.contains('sidebar-collapsed'));
   });
-  // Pointer events are more reliable than synthesized click events in installed mobile PWAs.
-  mobileMenuButton.addEventListener('pointerup', (event) => {
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    event.preventDefault();
-    event.stopPropagation();
+  // Open the mobile navigation on pointer press (touch, pen or mouse).
+  // Keep click support for keyboard and assistive-technology activation.
+  const toggleMobileNavigation = () => {
+    if (!isMobileNavigation()) return;
     setMobileSidebar(!app.classList.contains('mobile-sidebar-open'));
+  };
+  mobileMenuButton.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    toggleMobileNavigation();
+  });
+  mobileMenuButton.addEventListener('click', (event) => {
+    if (event.detail === 0) toggleMobileNavigation();
   });
   $('#sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
   $('#btn-new-chat').addEventListener('click', startNewConversation);
