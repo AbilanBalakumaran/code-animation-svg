@@ -420,3 +420,13 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
     z-index: auto !important;
   }
 }
+
+
+/* PWA portal fallback: hide the composer only while the body-level menu is open. */
+@media (max-width: 767px) {
+  body.mobile-sidebar-portal-open #app .composer-area,
+  body.mobile-sidebar-portal-open #app .composer-card {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
