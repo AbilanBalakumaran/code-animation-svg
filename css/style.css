@@ -430,3 +430,10 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
     pointer-events: none !important;
   }
 }
+
+
+/* Match the iOS PWA bottom safe area to the open navigation panel. */
+html.mobile-sidebar-portal-open,
+html.mobile-sidebar-portal-open body {
+  background-color: var(--bg-sidebar) !important;
+}
