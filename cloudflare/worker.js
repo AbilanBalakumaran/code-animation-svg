@@ -85,6 +85,7 @@ async function callProvider(provider, apiKey, env, userPrompt, svg) {
   const result = extractJson(Array.isArray(content) ? content.map(x => x.text || "").join("") : content);
   if (typeof result.svg !== "string" || !/<svg[\s>]/i.test(result.svg)) throw new Error("Le modèle n'a pas produit de SVG valide.");
   if (typeof result.animationCode !== "string" || result.animationCode.length < 3) throw new Error("Le code d'animation est absent.");
+  if (/\b(window|document|globalThis|fetch|XMLHttpRequest|WebSocket|import|eval|Function|parent|top|localStorage|sessionStorage|navigator|location)\b/.test(result.animationCode)) throw new Error("Animation code uses a forbidden browser or network API.");
   if (result.svg.length > MAX_SVG || result.animationCode.length > 100_000) throw new Error("Le résultat dépasse la taille autorisée.");
   return { svg: result.svg, code: result.animationCode, title: String(result.title || "Animation SVG").slice(0, 100), provider: provider.id, model };
 }
