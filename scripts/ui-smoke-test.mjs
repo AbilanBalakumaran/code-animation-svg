@@ -94,8 +94,10 @@ for(const vp of viewports){
         await page.locator('#cloudflare-api-url').fill('https://nexus-api.mangateamz2.workers.dev');
         await page.locator('#btn-test-cloudflare').click();
         await page.locator('#cloudflare-connection-status').filter({hasText:'Connecté'}).waitFor({timeout:5000});
-        await page.locator('.modal-close').first().click();
+        await page.locator('#btn-save-settings').click();
         await page.locator('#modal-settings').waitFor({state:'hidden'});
+        const savedUrl=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexus_ai_settings')||'{}').apiBaseUrl);
+        assert(savedUrl==='https://nexus-api.mangateamz2.workers.dev','Worker URL was not saved');
       });
       await test(name+'/'+vp.name+' voile et bouton interne ferment le menu',async()=>{
         await page.locator('#btn-mobile-menu').click();
@@ -121,8 +123,10 @@ for(const vp of viewports){
       await test(name+'/'+vp.name+' paramètres desktop',async()=>{
         await page.locator('#btn-settings').click();
         await page.locator('#modal-settings').waitFor({state:'visible'});
-        await page.locator('.modal-close').first().click();
+        await page.locator('#btn-save-settings').click();
         await page.locator('#modal-settings').waitFor({state:'hidden'});
+        const savedUrl=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexus_ai_settings')||'{}').apiBaseUrl);
+        assert(savedUrl==='https://nexus-api.mangateamz2.workers.dev','Worker URL was not saved');
       });
     }
     await test(name+'/'+vp.name+' thème et suggestions',async()=>{
@@ -170,6 +174,102 @@ for(const vp of viewports){
     try{await page.screenshot({path:'test-results/'+name+'/'+vp.name+'-failure.png'});}catch{}
   }finally{await context.close();}
 }
+{
+  const context=await browser.newContext({
+    viewport:{width:390,height:844},deviceScaleFactor:2,
+    isMobile:name!=='firefox',hasTouch:name!=='firefox'
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(7000);
+  page.setDefaultNavigationTimeout(15000);
+  let generationRequests=0;
+  await page.route('https://nexus-api.mangateamz2.workers.dev/api/generate',async route=>{
+    const request=route.request();
+    const cors={
+      'Access-Control-Allow-Origin':'*',
+      'Access-Control-Allow-Methods':'POST, OPTIONS',
+      'Access-Control-Allow-Headers':'Content-Type',
+      'Vary':'Origin'
+    };
+    if(request.method()==='OPTIONS'){
+      await route.fulfill({status:204,headers:cors});
+      return;
+    }
+    const payload=JSON.parse(request.postData()||'{}');
+    generationRequests++;
+    if(payload.prompt==='Test Nexus slow generation'){
+      await new Promise(resolve=>setTimeout(resolve,1200));
+      try{
+        await route.fulfill({status:200,headers:{...cors,'Content-Type':'application/json'},body:JSON.stringify({svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30"/></svg>',code:'',title:'slow-test',provider:'Mock IA'})});
+      }catch{}
+      return;
+    }
+    await route.fulfill({
+      status:200,headers:{...cors,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle id="generated-circle" cx="100" cy="100" r="48" fill="#059FFE"/></svg>',
+        code:"tl.to(svgRoot.querySelector('#generated-circle'), { rotation: 360, duration: 1 });",
+        title:'Nexus test animation',provider:'Mock IA'
+      })
+    });
+  });
+  await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+  await page.locator('#ai-prompt').fill('Test Nexus animation');
+  await test(name+'/workflow : génération, aperçu, commandes et exports',async()=>{
+    await page.locator('#btn-generate').click();
+    await page.locator('.chat-msg.bot .preview-actions').waitFor({state:'visible'});
+    await page.frameLocator('iframe.svg-preview-frame').locator('#generated-circle').waitFor({state:'visible'});
+    const controls=page.locator('.chat-msg.bot .preview-actions button');
+    await controls.nth(0).click();
+    await controls.nth(1).click();
+    await page.locator('.chat-msg.bot .code-details summary').click();
+    assert(await page.locator('.chat-msg.bot .code-details').evaluate(e=>e.open),'generated code panel did not open');
+    const svgDownloadPromise=page.waitForEvent('download');
+    await controls.nth(3).click();
+    const svgDownload=await svgDownloadPromise;
+    assert(/\.svg$/i.test(svgDownload.suggestedFilename()),'SVG export has wrong extension');
+    const htmlDownloadPromise=page.waitForEvent('download');
+    await controls.nth(4).click();
+    const htmlDownload=await htmlDownloadPromise;
+    assert(/\.html$/i.test(htmlDownload.suggestedFilename()),'HTML export has wrong extension');
+    await page.waitForFunction(()=>document.querySelector('#recent-list').children.length>0);
+    assert(generationRequests===1,'unexpected generation request count '+generationRequests);
+  });
+  await test(name+'/workflow : arrêter une génération',async()=>{
+    await page.locator('#ai-prompt').fill('Test Nexus slow generation');
+    await page.locator('#btn-generate').click();
+    await page.locator('#btn-stop').waitFor({state:'visible'});
+    await page.locator('#btn-stop').click();
+    await page.locator('.chat-msg.notice').filter({hasText:'Génération arrêtée'}).waitFor({state:'visible'});
+    assert(await page.locator('#chat-typing').isHidden(),'typing state remained visible after stop');
+    assert(await page.locator('#btn-generate').isVisible(),'send button did not return after stop');
+  });
+  await test(name+'/workflow : nouvelle discussion, historique, renommage et suppression',async()=>{
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#btn-new-chat').click();
+    await page.locator('#empty-state').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('#recent-list').children.length>0);
+    if(name!=='firefox') await page.locator('#btn-mobile-menu').tap();
+    else await page.locator('#btn-mobile-menu').click();
+    await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+    await page.locator('#recent-list .recent-open').first().click();
+    await page.locator('.chat-msg.bot .preview-actions').waitFor({state:'visible'});
+    assert(await page.locator('#app').evaluate(e=>!e.classList.contains('mobile-sidebar-open')),'sidebar did not close after opening a conversation');
+    if(name!=='firefox') await page.locator('#btn-mobile-menu').tap();
+    else await page.locator('#btn-mobile-menu').click();
+    await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+    page.once('dialog',dialog=>dialog.accept('Nexus test renommée'));
+    await page.locator('#recent-list .recent-action[aria-label^="Renommer"]').first().click();
+    await page.locator('#recent-list .recent-open').filter({hasText:'Nexus test renommée'}).waitFor({state:'visible'});
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#recent-list .recent-action[aria-label^="Supprimer"]').first().click();
+    await page.waitForFunction(()=>document.querySelector('#recent-list').children.length===0);
+    await page.locator('#empty-state').waitFor({state:'visible'});
+  });
+  await page.screenshot({path:'test-results/'+name+'/workflow-mobile-final.png'});
+  await context.close();
+}
+
 if(name==='chromium'||name==='webkit'){
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'allow'});
   await context.addInitScript(()=>{
