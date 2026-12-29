@@ -414,3 +414,12 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
   .composer-card{grid-template-columns:40px minmax(0,1fr) 40px!important}
   .composer-area{transform:none!important}
 }
+
+
+/* Vertically center the prompt placeholder and text inside the single-line composer. */
+.composer-card > textarea{
+  box-sizing:border-box!important;
+  padding:0 2px!important;
+  line-height:44px!important;
+  vertical-align:middle!important;
+}
