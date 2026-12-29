@@ -553,8 +553,8 @@ function setMobileSidebar(open, { focus = true } = {}) {
       sidebarPlaceholder = document.createComment('nexus-sidebar-home');
       sidebar.parentNode.insertBefore(sidebarPlaceholder, sidebar);
     }
-    document.body.append(sidebar);
-    document.body.append(backdrop);
+    document.documentElement.append(sidebar);
+    document.documentElement.append(backdrop);
     document.documentElement.classList.add('mobile-sidebar-portal-open');
   } else if (!open && sidebarPlaceholder) {
     sidebarPlaceholder.parentNode.insertBefore(sidebar, sidebarPlaceholder);
