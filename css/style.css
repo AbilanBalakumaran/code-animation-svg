@@ -275,5 +275,21 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
 /* PWA iOS: lower the prompt composer further without moving the conversation. */
 @media(max-width:767px){
   html.pwa-standalone .composer-card{transform:none}
-  html.pwa-standalone .composer-area{padding-bottom:0!important;margin-bottom:0!important}
+  /* PWA: remove the reserved bottom strip completely; pin composer to the app edge. */
+  html.pwa-standalone #chat-main{position:relative;padding-bottom:0!important;margin-bottom:0!important}
+  html.pwa-standalone .composer-area{
+    position:absolute!important;
+    left:0!important;
+    right:0!important;
+    bottom:0!important;
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:0 10px 0!important;
+    transform:none!important;
+    background:transparent!important;
+  }
+  html.pwa-standalone .composer-card{transform:none!important;margin-bottom:0!important}
+  html.pwa-standalone .chat-area{padding-bottom:0!important;margin-bottom:0!important}
 }
