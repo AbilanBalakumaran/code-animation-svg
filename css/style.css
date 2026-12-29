@@ -70,3 +70,12 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 @media(max-width:767px){#svg-chip-clear{width:44px;height:44px}.recent-open,.recent-action{min-height:44px}}
+
+/* Nexus conversational composer refresh */
+.composer-area{padding:16px clamp(16px,4vw,36px) max(16px,env(safe-area-inset-bottom));gap:0}
+.composer-disclaimer{display:none!important}
+.composer-card{max-width:900px;margin-inline:auto;width:100%;box-shadow:0 8px 32px rgb(var(--shadow-rgb)/7%)}
+.composer-file-hint{font-size:12px;color:var(--text-muted)}
+.attach-btn{border-radius:12px;background:var(--surface-hover);border-color:var(--border)}
+.chat-area{min-height:0}
+@media(max-width:767px){.composer-area{padding:10px 12px max(10px,env(safe-area-inset-bottom))}.composer-card{border-radius:22px}.composer-controls{padding:8px 10px}.composer-file-hint{display:none}.chat-area{padding-bottom:0}}
