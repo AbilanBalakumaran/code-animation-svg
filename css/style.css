@@ -79,3 +79,28 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 .attach-btn{border-radius:12px;background:var(--surface-hover);border-color:var(--border)}
 .chat-area{min-height:0}
 @media(max-width:767px){.composer-area{padding:10px 12px max(10px,env(safe-area-inset-bottom))}.composer-card{border-radius:22px}.composer-controls{padding:8px 10px}.composer-file-hint{display:none}.chat-area{padding-bottom:0}}
+
+/* Composer: pinned to the viewport edge in browser and installed PWA */
+.chat-area{position:relative;min-height:0;flex:1}
+.composer-area{
+  position:sticky;
+  bottom:0;
+  z-index:5;
+  flex:0 0 auto;
+  margin-top:auto;
+  padding:8px clamp(12px,4vw,36px) calc(8px + env(safe-area-inset-bottom));
+  background:var(--bg);
+}
+.composer-card{margin:0 auto;width:min(100%,900px);max-width:900px}
+.composer-disclaimer{display:none!important}
+@media(max-width:767px){
+  .composer-area{
+    position:sticky;
+    bottom:0;
+    padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+    background:var(--bg);
+  }
+  .composer-card{width:100%;padding:9px;border-radius:20px}
+  .composer-area textarea{min-height:42px}
+  .chat-feed{padding-bottom:10px}
+}
