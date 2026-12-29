@@ -318,25 +318,10 @@ function updateComposer() {
   const hasSVG = !!state.svgString;
   const hasPrompt = !!promptInput.value.trim();
   const send = $('#btn-generate');
-  send.disabled = state.isGenerating || offline || !hasSVG || !hasPrompt;
+  send.disabled = state.isGenerating || offline || !hasPrompt;
   $('#btn-stop').hidden = !state.isGenerating;
   send.hidden = state.isGenerating;
-  const help = $('#send-help');
-  const text = $('#send-help-text');
-  const importButton = $('#btn-import-required');
-  help.hidden = state.isGenerating;
-  if (offline) {
-    text.textContent = 'Hors ligne : les appels IA nécessitent une connexion.';
-    importButton.hidden = true;
-  } else if (!hasSVG) {
-    text.textContent = 'Importe d’abord un SVG pour envoyer ta demande.';
-    importButton.hidden = false;
-  } else if (!hasPrompt) {
-    text.textContent = 'Décris l’animation que tu souhaites créer.';
-    importButton.hidden = true;
-  } else {
-    help.hidden = true;
-  }
+  $('#btn-generate').title = offline ? 'Connexion requise' : 'Envoyer le message';
 }
 
 function updateNetworkStatus() {
@@ -391,7 +376,15 @@ function clearActiveSVG() {
 
 async function handleGenerate(options = {}) {
   const prompt = options.prompt || promptInput.value.trim();
-  if (!prompt || !state.svgString || state.isGenerating || !navigator.onLine) return;
+  if (!prompt || state.isGenerating || !navigator.onLine) return;
+  if (!state.svgString) {
+    addMessage({ type: 'user', text: prompt });
+    addMessage({ type: 'notice', text: 'Ton message est bien reçu. La génération autonome à partir d’un simple prompt et l’analyse des pièces jointes nécessitent encore une évolution du moteur IA. Pour générer une animation avec le moteur actuel, joins un SVG.' });
+    promptInput.value = '';
+    promptInput.style.height = 'auto';
+    updateComposer();
+    return;
+  }
   if (!options.retry) {
     addMessage({ type: 'user', text: prompt });
     state.conversationTitle ||= prompt.slice(0, 48);
@@ -734,9 +727,14 @@ function importPastedSVG(event) {
 
 function initEvents() {
   $('#btn-import').addEventListener('click', () => fileInput.click());
-  $('#btn-import-side').addEventListener('click', () => { fileInput.click(); if (mobileSidebarQuery.matches) setMobileSidebar(false); });
-  $('#btn-import-required').addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', () => readInputFile(fileInput.files?.[0]));
+  fileInput.addEventListener('change', () => {
+    const files = [...(fileInput.files || [])];
+    const svg = files.find((file) => file.type === 'image/svg+xml' || /\\.svg$/i.test(file.name));
+    const other = files.filter((file) => file !== svg);
+    if (svg) readInputFile(svg);
+    if (other.length) toast(`${other.length} fichier(s) sélectionné(s). Leur analyse par l’IA sera activée avec le moteur multimodal.`);
+    fileInput.value = '';
+  });
   $('#svg-chip-clear').addEventListener('click', clearActiveSVG);
   $('#btn-generate').addEventListener('click', () => handleGenerate());
   $('#btn-stop').addEventListener('click', stopGeneration);
