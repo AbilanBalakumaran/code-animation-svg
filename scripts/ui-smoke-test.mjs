@@ -30,6 +30,45 @@ const viewports=[
 ];
 const assert=(ok,msg)=>{if(!ok)throw new Error(msg);};
 const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+async function installMockBackend(context,{generation=false}={}){
+  await context.addInitScript(({generationEnabled})=>{
+    const nativeFetch=window.fetch.bind(window);
+    window.__nexusMockCalls={health:0,generate:0};
+    const json=(data)=>new Response(JSON.stringify(data),{
+      status:200,headers:{'Content-Type':'application/json'}
+    });
+    window.fetch=async(input,init={})=>{
+      const url=typeof input==='string'?input:input instanceof URL?input.href:input?.url||String(input);
+      if(url.endsWith('/health')){
+        window.__nexusMockCalls.health++;
+        return json({ok:true,configuredProviders:['test-provider']});
+      }
+      if(generationEnabled&&url.endsWith('/api/generate')){
+        window.__nexusMockCalls.generate++;
+        const raw=init.body??(input instanceof Request?await input.clone().text():'{}');
+        const payload=JSON.parse(typeof raw==='string'?raw:'{}');
+        const response=()=>json({
+          svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle id="generated-circle" cx="100" cy="100" r="48" fill="#059FFE"/></svg>',
+          code:"tl.to(svgRoot.querySelector('#generated-circle'), { rotation: 360, duration: 1 });",
+          title:'Nexus test animation',provider:'Mock IA'
+        });
+        if(payload.prompt==='Test Nexus slow generation'){
+          const signal=init.signal||(input instanceof Request?input.signal:null);
+          return new Promise((resolve,reject)=>{
+            if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return;}
+            const timer=setTimeout(()=>resolve(response()),1200);
+            signal?.addEventListener('abort',()=>{
+              clearTimeout(timer);
+              reject(new DOMException('Aborted','AbortError'));
+            },{once:true});
+          });
+        }
+        return response();
+      }
+      return nativeFetch(input,init);
+    };
+  },{generationEnabled:generation});
+}
 async function test(label,fn){
   try{await fn();passed.push(label);console.log('PASS '+label);}
   catch(e){failures.push({label,error:String(e.stack||e)});console.error('FAIL '+label+' '+e.message);}
@@ -63,11 +102,7 @@ for(const vp of viewports){
   const jsErrors=[],consoleErrors=[];
   page.on('pageerror',e=>jsErrors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
-  await page.route('**/health',r=>r.fulfill({
-    status:200,contentType:'application/json',
-    headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'},
-    body:JSON.stringify({ok:true,configuredProviders:['test-provider']})
-  }));
+  await installMockBackend(context);
   try{
     await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
     await page.locator('#ai-prompt').waitFor({state:'visible'});
@@ -191,37 +226,7 @@ for(const vp of viewports){
   const page=await context.newPage();
   page.setDefaultTimeout(7000);
   page.setDefaultNavigationTimeout(15000);
-  let generationRequests=0;
-  await page.route('https://nexus-api.mangateamz2.workers.dev/api/generate',async route=>{
-    const request=route.request();
-    const cors={
-      'Access-Control-Allow-Origin':'*',
-      'Access-Control-Allow-Methods':'POST, OPTIONS',
-      'Access-Control-Allow-Headers':'Content-Type',
-      'Vary':'Origin'
-    };
-    if(request.method()==='OPTIONS'){
-      await route.fulfill({status:204,headers:cors});
-      return;
-    }
-    const payload=JSON.parse(request.postData()||'{}');
-    generationRequests++;
-    if(payload.prompt==='Test Nexus slow generation'){
-      await new Promise(resolve=>setTimeout(resolve,1200));
-      try{
-        await route.fulfill({status:200,headers:{...cors,'Content-Type':'application/json'},body:JSON.stringify({svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30"/></svg>',code:'',title:'slow-test',provider:'Mock IA'})});
-      }catch{}
-      return;
-    }
-    await route.fulfill({
-      status:200,headers:{...cors,'Content-Type':'application/json'},
-      body:JSON.stringify({
-        svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle id="generated-circle" cx="100" cy="100" r="48" fill="#059FFE"/></svg>',
-        code:"tl.to(svgRoot.querySelector('#generated-circle'), { rotation: 360, duration: 1 });",
-        title:'Nexus test animation',provider:'Mock IA'
-      })
-    });
-  });
+  await installMockBackend(context,{generation:true});
   await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
   await page.locator('#ai-prompt').fill('Test Nexus animation');
   await test(name+'/workflow : génération, aperçu, commandes et exports',async()=>{
@@ -242,7 +247,7 @@ for(const vp of viewports){
     const htmlDownload=await htmlDownloadPromise;
     assert(/\.html$/i.test(htmlDownload.suggestedFilename()),'HTML export has wrong extension');
     await page.waitForFunction(()=>document.querySelector('#recent-list').children.length>0);
-    assert(generationRequests===1,'unexpected generation request count '+generationRequests);
+    assert(await page.evaluate(()=>window.__nexusMockCalls.generate===1),'unexpected generation request count '+JSON.stringify(await page.evaluate(()=>window.__nexusMockCalls)));
   });
   await test(name+'/workflow : arrêter une génération',async()=>{
     await page.locator('#ai-prompt').fill('Test Nexus slow generation');
