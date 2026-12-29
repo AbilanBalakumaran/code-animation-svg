@@ -7,6 +7,8 @@ import { deleteConversation, getConversation, listConversations, saveConversatio
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const app = $('#app');
+const isStandalonePWA = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+document.documentElement.classList.toggle('pwa-standalone', isStandalonePWA);
 const sidebar = $('#app-sidebar');
 const chatMain = $('#chat-main');
 const chatFeed = $('#chat-messages');
@@ -673,6 +675,12 @@ function updateGreeting() {
 }
 
 function resizeToVisualViewport() {
+  // iOS PWA : ne pas dimensionner l'application avec le visualViewport réduit.
+  if (isStandalonePWA) {
+    app.style.removeProperty('--visual-viewport-height');
+    app.style.removeProperty('--visual-viewport-top');
+    return;
+  }
   const viewport = window.visualViewport;
   if (!viewport) return;
   app.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
