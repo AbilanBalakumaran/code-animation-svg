@@ -123,6 +123,9 @@ for(const vp of viewports){
         await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
         const side=await page.locator('#app-sidebar').boundingBox();
         assert(side&&side.x>=-1&&side.width<=301&&side.x+side.width<=vp.width+1,'sidebar shifted '+JSON.stringify(side));
+        const header=await page.locator('.chat-topbar').boundingBox();
+        const appBox=await page.locator('#app').boundingBox();
+        assert(side&&header&&appBox&&Math.abs(side.y-header.y)<=1&&Math.abs(side.y+side.height-(appBox.y+appBox.height))<=1,'sidebar top/bottom not aligned with app header and viewport '+JSON.stringify({side,header,appBox}));
         assert(await page.locator('#app-sidebar').evaluate(e=>e.parentElement===document.body),'sidebar portal not attached to body');
         await page.screenshot({path:'test-results/'+name+'/'+vp.name+'-menu-open.png'});
       });
@@ -313,6 +316,9 @@ if(name==='chromium'||name==='webkit'){
     await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
     const s=await page.locator('#app-sidebar').boundingBox();
     assert(s&&s.x>=-1&&s.x+s.width<=390+1,'sidebar PWA shifted '+JSON.stringify(s));
+    const header=await page.locator('.chat-topbar').boundingBox();
+    const appBox=await page.locator('#app').boundingBox();
+    assert(s&&header&&appBox&&Math.abs(s.y-header.y)<=1&&Math.abs(s.y+s.height-(appBox.y+appBox.height))<=1,'sidebar PWA top/bottom not aligned with app header and viewport '+JSON.stringify({s,header,appBox}));
     await page.screenshot({path:'test-results/'+name+'/pwa-standalone-menu-open.png'});
   });
   await page.screenshot({path:'test-results/'+name+'/pwa-standalone-phone.png'});
