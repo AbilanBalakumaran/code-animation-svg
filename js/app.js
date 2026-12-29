@@ -547,6 +547,7 @@ function syncSidebarMode() {
   if (mobileSidebarQuery.matches) {
     const open = app.classList.contains('mobile-sidebar-open');
     sidebar.inert = !open;
+    chatMain.inert = open;
     sidebarToggle.setAttribute('aria-expanded', String(open));
     sidebarToggle.setAttribute('aria-label', open ? 'Fermer la navigation' : 'Navigation masquée');
     if (open) { sidebar.setAttribute('role', 'dialog'); sidebar.setAttribute('aria-modal', 'true'); }
