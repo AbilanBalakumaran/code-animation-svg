@@ -556,6 +556,9 @@ function setMobileSidebar(open, { focus = true } = {}) {
     }
     document.body.append(backdrop, sidebar);
     document.body.classList.add('mobile-sidebar-portal-open');
+    document.documentElement.classList.add('mobile-sidebar-portal-open');
+    const themeMeta = $('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg-sidebar').trim();
     // Inline important styles make the overlay independent of iOS PWA stacking contexts.
     Object.entries({
       position: 'fixed', inset: '0 auto 0 0',
@@ -575,6 +578,9 @@ function setMobileSidebar(open, { focus = true } = {}) {
     sidebarPlaceholder = null;
     app.append(backdrop);
     document.body.classList.remove('mobile-sidebar-portal-open');
+    document.documentElement.classList.remove('mobile-sidebar-portal-open');
+    const themeMeta = $('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     sidebar.removeAttribute('style');
     backdrop.removeAttribute('style');
   }
