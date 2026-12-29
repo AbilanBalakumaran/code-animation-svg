@@ -119,7 +119,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 
 
 /* PWA installée : hauteur de fenêtre réelle et compositeur au ras du bas. */
-html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:max(28px,calc(env(safe-area-inset-bottom, 0px) + 20px))}
+html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
 @media(max-width:767px){
   /* iOS PWA: position the composer against the screen, not the chat column. */
   html.pwa-standalone .chat-area{position:relative;min-height:0;flex:1 1 auto;padding-bottom:0}
@@ -205,23 +205,51 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:ma
 /* iOS PWA: keep the composer in normal flex flow as a sibling of the scroll area.
    This avoids Safari standalone clipping fixed/absolute descendants of the chat section. */
 @media(max-width:767px){
-  html.pwa-standalone #chat-main{min-height:0}
+  html.pwa-standalone #chat-main{
+    min-height:0;
+    height:100%;
+    overflow:hidden;
+  }
   html.pwa-standalone .chat-area{
     position:relative;
     min-height:0;
     flex:1 1 0;
     padding-bottom:0;
+    overflow:hidden;
+  }
+  html.pwa-standalone .chat-feed{
+    min-height:0;
+    flex:1 1 0;
+    padding-bottom:20px;
   }
   html.pwa-standalone .composer-area{
     position:relative;
     inset:auto;
     z-index:5;
     display:block;
-    width:100%;
     flex:0 0 auto;
+    width:100%;
     margin:0;
-    padding:6px 10px max(6px,env(safe-area-inset-bottom));
-    background:var(--bg);
+    padding:6px 10px calc(8px + env(safe-area-inset-bottom));
+    background:transparent;
+    border:0;
+    box-shadow:none;
   }
-  html.pwa-standalone .chat-feed{padding-bottom:20px}
+  html.pwa-standalone .composer-card{
+    position:relative;
+    z-index:6;
+    width:100%;
+    margin:0 auto;
+  }
+}
+
+/* PWA iOS: aucune plaque opaque ne doit recouvrir la barre de saisie. */
+@media(max-width:767px){
+  html.pwa-standalone .composer-area,
+  html.pwa-standalone .composer-area::before,
+  html.pwa-standalone .composer-area::after{
+    background:transparent!important;
+    box-shadow:none!important;
+    border-top:0!important;
+  }
 }
