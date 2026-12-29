@@ -245,6 +245,9 @@ for(const vp of viewports){
     assert(await page.locator('#btn-generate').isVisible(),'send button did not return after stop');
   });
   await test(name+'/workflow : nouvelle discussion, historique, renommage et suppression',async()=>{
+    if(name!=='firefox') await page.locator('#btn-mobile-menu').tap();
+    else await page.locator('#btn-mobile-menu').click();
+    await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('#btn-new-chat').click();
     await page.locator('#empty-state').waitFor({state:'visible'});
