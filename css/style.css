@@ -483,3 +483,20 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
     background:var(--bg)!important;
   }
 }
+
+/* iOS PWA: continue the sidebar surface through the bottom safe-area strip. */
+@media(max-width:767px){
+  html.pwa-standalone #app.chat-app .sidebar{
+    overflow:visible!important;
+  }
+  html.pwa-standalone #app.chat-app .sidebar::after{
+    content:"";
+    position:absolute;
+    top:100%;
+    left:0;
+    right:0;
+    height:env(safe-area-inset-bottom,0px);
+    background:var(--bg-sidebar);
+    pointer-events:none;
+  }
+}
