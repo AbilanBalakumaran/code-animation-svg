@@ -555,13 +555,13 @@ function setMobileSidebar(open, { focus = true } = {}) {
     }
     document.body.append(backdrop);
     document.body.append(sidebar);
-    document.documentElement.classList.add('mobile-sidebar-portal-open');
+    document.body.classList.add('mobile-sidebar-portal-open');
   } else if (!open && sidebarPlaceholder) {
     sidebarPlaceholder.parentNode.insertBefore(sidebar, sidebarPlaceholder);
     sidebarPlaceholder.remove();
     sidebarPlaceholder = null;
     app.append(backdrop);
-    document.documentElement.classList.remove('mobile-sidebar-portal-open');
+    document.body.classList.remove('mobile-sidebar-portal-open');
   }
   app.classList.toggle('mobile-sidebar-open', open);
   backdrop.hidden = !open;
