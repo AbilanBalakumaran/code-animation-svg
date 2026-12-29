@@ -122,6 +122,6 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0}
 @media(max-width:767px){
   html.pwa-standalone .chat-area{position:relative;min-height:0;flex:1 1 auto;padding-bottom:0}
-  html.pwa-standalone .composer-area{position:absolute;left:0;right:0;bottom:-14px;padding:0 8px 0;margin:0}
+  html.pwa-standalone .composer-area{position:absolute;left:0;right:0;bottom:-28px;padding:0 8px 0;margin:0}
   html.pwa-standalone .chat-feed{padding-bottom:150px}
 }
