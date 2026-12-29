@@ -811,7 +811,7 @@ function initEvents() {
   $('#btn-import').addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
     const files = [...(fileInput.files || [])];
-    const svg = files.find((file) => file.type === 'image/svg+xml' || /\\.svg$/i.test(file.name));
+    const svg = files.find((file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name));
     const other = files.filter((file) => file !== svg);
     if (svg) readInputFile(svg);
     if (other.length) toast(`${other.length} fichier(s) sélectionné(s). Leur analyse par l’IA sera activée avec le moteur multimodal.`);
@@ -839,8 +839,8 @@ function initEvents() {
   $('#btn-test-cloudflare').addEventListener('click', async () => {
     const field = $('#cloudflare-api-url');
     const status = $('#cloudflare-connection-status');
-    const base = field.value.trim().replace(/\\/$/, '');
-    if (!/^https:\\/\\//i.test(base)) { status.textContent = 'Saisis une URL HTTPS workers.dev valide.'; return; }
+    const base = field.value.trim().replace(/\/$/, '');
+    if (!/^https:\/\//i.test(base)) { status.textContent = 'Saisis une URL HTTPS workers.dev valide.'; return; }
     status.textContent = 'Test de connexion…';
     try {
       const response = await fetch(`${base}/health`);
