@@ -94,14 +94,21 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 .composer-card{margin:0 auto;width:min(100%,900px);max-width:900px}
 .composer-disclaimer{display:none!important}
 @media(max-width:767px){
-  /* On iOS PWA, anchor the composer to the actual visual screen edge. */
+  /* Anchor the composer to the bottom of the chat column on iOS PWA. */
+  .chat-area{
+    position:relative;
+    min-height:0;
+    padding-bottom:0;
+  }
   .composer-area{
-    position:fixed;
+    position:absolute;
     left:0;
     right:0;
     bottom:0;
+    z-index:5;
     width:100%;
-    padding:0 8px 6px;
+    margin:0;
+    padding:0 8px env(safe-area-inset-bottom);
     background:var(--bg);
   }
   .composer-card{width:100%;padding:9px;border-radius:20px}
