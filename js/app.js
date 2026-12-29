@@ -1,7 +1,4 @@
 import DOMPurify from '../vendor/purify-3.5.2.es.mjs';
-import { Capacitor } from '@capacitor/core';
-import { StatusBar, Style } from '@capacitor/status-bar';
-import { Keyboard, KeyboardResize } from '@capacitor/keyboard';
 import { DEFAULT_GEMINI_MODEL, REQUEST_TIMEOUT_MS } from './config.js';
 import { generateAnimation, loadSettings, saveSettings } from './ai.js';
 import { buildStandaloneHTML, downloadFile } from './exporter.js';
@@ -10,7 +7,20 @@ import { deleteConversation, getConversation, listConversations, saveConversatio
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const app = $('#app');
-const isNativeApp = Capacitor.isNativePlatform();
+// Load Capacitor packages only inside the native WebView. The GitHub Pages
+// website and installed PWA must remain valid without resolving npm modules.
+const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+const [capacitorCore, statusBarPlugin, keyboardPlugin] = isNativeApp
+  ? await Promise.all([
+      import('@capacitor/core'),
+      import('@capacitor/status-bar'),
+      import('@capacitor/keyboard'),
+    ])
+  : [];
+const StatusBar = statusBarPlugin?.StatusBar;
+const Style = statusBarPlugin?.Style;
+const Keyboard = keyboardPlugin?.Keyboard;
+const KeyboardResize = keyboardPlugin?.KeyboardResize;
 if (isNativeApp) document.documentElement.classList.add('capacitor-native');
 const isStandalonePWA = !isNativeApp && (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
 document.documentElement.classList.toggle('pwa-standalone', isStandalonePWA);
