@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nexus-shell-2026.12.29.27';
+const CACHE_NAME = 'nexus-shell-2026.12.29.28';
 const OWNED_CACHE_PREFIX = 'nexus-';
 const PRECACHE = [
   './', './index.html', './manifest.json', './preview-frame.html', './sw.js',
