@@ -119,6 +119,8 @@
           <input type="url" id="cloudflare-api-url" placeholder="https://nexus-api.ton-sous-domaine.workers.dev" autocomplete="url">
         </div>
         <p class="settings-note">Les clés Gemini, OpenAI, Groq, Mistral, OpenRouter, Requesty et ElevenLabs sont conservées dans les secrets Cloudflare. Nexus sélectionne automatiquement un fournisseur configuré et bascule vers un autre en cas d'erreur.</p>
+        <button id="btn-test-cloudflare" class="btn btn-ghost" type="button">Tester la connexion</button>
+        <p id="cloudflare-connection-status" class="settings-note" role="status" aria-live="polite"></p>
       </div>
       <div class="modal-footer"><button id="btn-save-settings" class="btn btn-primary" type="button">Enregistrer</button><button class="btn btn-ghost modal-close" type="button">Annuler</button></div>
     </section>
