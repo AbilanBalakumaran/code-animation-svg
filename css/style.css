@@ -274,5 +274,6 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
 
 /* PWA iOS: lower the prompt composer further without moving the conversation. */
 @media(max-width:767px){
-  html.pwa-standalone .composer-card{transform:translateY(44px)}
+  html.pwa-standalone .composer-card{transform:none}
+  html.pwa-standalone .composer-area{padding-bottom:0!important;margin-bottom:0!important}
 }
