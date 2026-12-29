@@ -101,7 +101,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
     right:0;
     bottom:0;
     width:100%;
-    padding:0 8px max(8px,env(safe-area-inset-bottom));
+    padding:0 8px 6px;
     background:var(--bg);
   }
   .composer-card{width:100%;padding:9px;border-radius:20px}
