@@ -33,10 +33,6 @@
         <span class="sidebar-label">Nouvelle discussion</span>
       </button>
       <nav class="sidebar-nav" aria-label="Outils">
-        <button id="btn-import-side" class="nav-item" type="button" aria-label="Importer un SVG">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5M12 3v12"></path></svg>
-          <span class="sidebar-label">Importer un SVG</span>
-        </button>
         <button id="btn-settings" class="nav-item" type="button" aria-label="Paramètres de l’assistant">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.7Z" transform="translate(-1 -1)"></path></svg>
           <span class="sidebar-label">Paramètres IA</span>
@@ -65,7 +61,7 @@
         </button>
         <div class="conversation-heading">
           <img src="icons/icon.svg" alt="" width="24" height="24">
-          <span>Nexus</span><span class="heading-context">· Animation SVG</span>
+          <span>Nexus</span><span class="heading-context">· Création IA</span>
         </div>
         <div class="topbar-spacer"></div>
         <p id="network-status" class="network-status" role="status" aria-live="polite" hidden></p>
@@ -77,14 +73,14 @@
           <section id="empty-state" class="empty-state" aria-labelledby="welcome-greeting">
             <div class="welcome-mark"><img src="icons/icon.svg" alt="" width="48" height="48"></div>
             <h1 id="welcome-greeting">Bonjour, Abilan</h1>
-            <p class="welcome-copy">Donne vie à tes illustrations SVG, une animation à la fois.</p>
+            <p class="welcome-copy">Imagine, décris, crée. Donne vie à tes idées avec l’IA.</p>
             <div class="suggestions" aria-label="Suggestions de prompt">
-              <button class="suggestion" type="button" data-prompt="Fais rebondir doucement les éléments principaux de mon SVG."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c2.2-2.4 3.8-2.4 6 0s3.8 2.4 6 0 3.8-2.4 4-2.5M4 11c2.2-2.4 3.8-2.4 6 0s3.8 2.4 6 0 3.8-2.4 4-2.5"></path></svg><span>Créer un rebond</span></button>
-              <button class="suggestion" type="button" data-prompt="Anime mon SVG avec une apparition fluide et élégante."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"></path><circle cx="12" cy="12" r="4"></circle></svg><span>Apparition fluide</span></button>
-              <button class="suggestion" type="button" data-prompt="Fais tourner doucement l’élément principal, en boucle."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"></path></svg><span>Rotation en boucle</span></button>
-              <button class="suggestion" type="button" data-prompt="Propose une animation subtile qui met en valeur mon illustration."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"></path><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z"></path></svg><span>Surprends-moi</span></button>
+              <button class="suggestion" type="button" data-prompt="Crée une animation cinématique d’un paysage futuriste au coucher du soleil."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c2.2-2.4 3.8-2.4 6 0s3.8 2.4 6 0 3.8-2.4 4-2.5M4 11c2.2-2.4 3.8-2.4 6 0s3.8 2.4 6 0 3.8-2.4 4-2.5"></path></svg><span>Scène cinématique</span></button>
+              <button class="suggestion" type="button" data-prompt="Imagine une identité visuelle animée, moderne et minimaliste."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"></path><circle cx="12" cy="12" r="4"></circle></svg><span>Identité animée</span></button>
+              <button class="suggestion" type="button" data-prompt="Génère une illustration vectorielle avec des formes géométriques en mouvement."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"></path></svg><span>Illustration SVG</span></button>
+              <button class="suggestion" type="button" data-prompt="Transforme cette idée en une scène SVG animée spectaculaire."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"></path><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z"></path></svg><span>Explorer une idée</span></button>
             </div>
-            <p class="welcome-hint">Commence par importer un fichier SVG ou coller son code.</p>
+            <p class="welcome-hint">Décris ce que tu souhaites créer ou joins des fichiers de référence.</p>
           </section>
           <div id="chat-typing" class="chat-typing" hidden aria-label="Nexus prépare une animation"><img src="icons/icon.svg" alt="" width="22" height="22"><span>Nexus réfléchit…</span><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
         </div>
@@ -95,23 +91,22 @@
           <button id="svg-chip-clear" type="button" aria-label="Retirer le SVG chargé" title="Retirer">×</button>
         </div>
         <footer class="composer-area">
-          <p id="send-help" class="send-help" role="status" aria-live="polite"><span id="send-help-text">Importe un SVG pour commencer une animation.</span><button id="btn-import-required" class="inline-link" type="button">Importer un SVG</button></p>
           <div class="composer-card">
-            <label class="visually-hidden" for="ai-prompt">Décris l’animation SVG souhaitée</label>
+            <label class="visually-hidden" for="ai-prompt">Écris ton message à Nexus</label>
             <textarea id="ai-prompt" rows="1" placeholder="Comment puis-je t’aider ?" autocomplete="off" aria-describedby="send-help-text"></textarea>
             <div class="composer-controls">
-              <button id="btn-import" class="icon-btn attach-btn" type="button" aria-label="Importer un fichier SVG" title="Importer un fichier SVG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
-              <span class="composer-file-hint">SVG uniquement</span><span class="composer-spacer"></span>
+              <button id="btn-import" class="icon-btn attach-btn" type="button" aria-label="Joindre des fichiers" title="Joindre des fichiers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+              <span class="composer-file-hint">Joindre des fichiers</span><span class="composer-spacer"></span>
               <button id="btn-generate" class="send-btn" type="button" disabled aria-label="Envoyer le message" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
               <button id="btn-stop" class="stop-btn" type="button" hidden>Arrêter</button>
             </div>
           </div>
-          <p class="composer-disclaimer">Nexus peut se tromper. Vérifie le code d’animation généré.</p>
+          <p class="composer-disclaimer">Les réponses et aperçus apparaîtront directement dans la conversation.</p>
         </footer>
       </section>
-      <div id="drop-overlay" class="drop-overlay" hidden>Dépose ton fichier SVG pour l’importer</div>
+      <div id="drop-overlay" class="drop-overlay" hidden>Dépose tes fichiers pour les joindre à la conversation</div>
     </main>
-    <input type="file" id="file-input" accept=".svg,image/svg+xml" hidden>
+    <input type="file" id="file-input" accept="image/*,video/*,.svg,.pdf,.txt,.md,.doc,.docx,.ppt,.pptx,.xls,.xlsx" multiple hidden>
   </div>
 
   <div id="modal-settings" class="modal" hidden>
