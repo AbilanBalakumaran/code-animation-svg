@@ -9,7 +9,7 @@ Ajouter ces deux secrets au dépôt GitHub (Settings → Secrets and variables �
 - `CLOUDFLARE_API_TOKEN` : token Cloudflare avec les droits de modification/déploiement Workers.
 - `CLOUDFLARE_ACCOUNT_ID` : identifiant du compte Cloudflare.
 
-Le workflow `Deploy Nexus Cloudflare API` publie ensuite `cloudflare/worker.js` sur le Worker `nexus-api` à chaque changement dans `cloudflare/`.
+Le workflow `Deploy Nexus Cloudflare API` publie `cloudflare/worker.js` sur le Worker `nexus-api` lorsqu'on le lance manuellement dans GitHub Actions (après avoir ajouté les deux secrets).
 
 ## Ajouter les clés IA dans Cloudflare
 
@@ -55,3 +55,7 @@ curl https://nexus-api.<ton-sous-domaine>.workers.dev/health
 ```
 
 La génération requiert au moins une des six clés LLM. ElevenLabs est une clé de service audio et n'est pas utilisée pour générer le SVG.
+
+## Activer les limites de trafic Cloudflare
+
+Dans Security → WAF → Rate limiting rules, crée une règle sur le Worker `nexus-api` et le chemin `/api/generate`. Exemple de départ : 10 requêtes par minute par IP, avec blocage temporaire. Ajuste selon ton usage réel et surveille les coûts. Le petit compteur mémoire du Worker n'est qu'une protection complémentaire.
