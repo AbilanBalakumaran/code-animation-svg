@@ -240,7 +240,7 @@ for(const vp of viewports){
     await page.locator('#btn-generate').click();
     await page.locator('#btn-stop').waitFor({state:'visible'});
     await page.locator('#btn-stop').click();
-    await page.locator('.chat-msg.notice').filter({hasText:'Génération arrêtée'}).waitFor({state:'visible'});
+    await page.locator('.chat-msg.bot .message-text').filter({hasText:'Génération arrêtée'}).waitFor({state:'visible'});
     assert(await page.locator('#chat-typing').isHidden(),'typing state remained visible after stop');
     assert(await page.locator('#btn-generate').isVisible(),'send button did not return after stop');
   });
