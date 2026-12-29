@@ -253,3 +253,20 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
     border-top:0!important;
   }
 }
+
+
+/* PWA iOS: place the composer above the in-app overlay layer. */
+@media(max-width:767px){
+  html.pwa-standalone .composer-area{
+    position:relative!important;
+    z-index:40!important;
+    isolation:isolate;
+  }
+  html.pwa-standalone .composer-card{
+    position:relative;
+    z-index:41;
+  }
+  html.pwa-standalone .drop-overlay{
+    z-index:15;
+  }
+}
