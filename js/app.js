@@ -317,10 +317,25 @@ function renderMessage(entry) {
     });
     const downloadSvg = document.createElement('button');
     downloadSvg.type = 'button'; downloadSvg.textContent = 'Télécharger SVG';
-    downloadSvg.addEventListener('click', () => {
-      const base = (entry.projectName || 'animation').replace(/\\.svg$/i, '').replace(/[^\\w.-]+/g, '-').slice(0, 48) || 'animation';
-      downloadFile(entry.svg, `${base}.svg`, 'image/svg+xml;charset=utf-8');
-      toast('SVG téléchargé.');
+    downloadSvg.addEventListener('click', async () => {
+      try {
+        if (!state.gsapSource) {
+          const response = await fetch(GSAP_URL);
+          if (!response.ok) throw new Error('Impossible de charger le moteur d’animation.');
+          state.gsapSource = await response.text();
+        }
+        const doc = new DOMParser().parseFromString(entry.svg, 'image/svg+xml');
+        const root = doc.documentElement;
+        if (root.localName !== 'svg' || doc.querySelector('parsererror')) throw new Error('SVG invalide.');
+        const script = doc.createElementNS('http://www.w3.org/2000/svg', 'script');
+        script.setAttribute('type', 'application/ecmascript');
+        script.textContent = state.gsapSource + '\nconst tl = gsap.timeline({ repeat: -1 });\n' + entry.code;
+        root.append(script);
+        const animatedSvg = new XMLSerializer().serializeToString(root);
+        const base = (entry.projectName || 'animation').replace(/\.svg$/i, '').replace(/[^\w.-]+/g, '-').slice(0, 48) || 'animation';
+        downloadFile(animatedSvg, `${base}-anime.svg`, 'image/svg+xml;charset=utf-8');
+        toast('SVG animé téléchargé.');
+      } catch (error) { toast(error.message || 'Échec de l’export SVG.'); }
     });
     const download = document.createElement('button');
     download.type = 'button'; download.textContent = 'Télécharger HTML';
@@ -438,7 +453,7 @@ async function handleGenerate(options = {}) {
     if (requestId !== state.requestSequence) return;
     const clean = sanitizeSVG(result.svg);
     state.svgString = clean.svg;
-    state.projectName = (result.title || 'animation').replace(/[^\\p{L}\\p{N}._ -]/gu, '').trim().slice(0, 64) || 'animation';
+    state.projectName = (result.title || 'animation').replace(/[^\p{L}\p{N}._ -]/gu, '').trim().slice(0, 64) || 'animation';
     if (!/\\.svg$/i.test(state.projectName)) state.projectName += '.svg';
     state.layers = parseLayers(clean.root);
     state.selectedLayerId = null;
