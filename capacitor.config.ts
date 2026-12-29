@@ -4,7 +4,6 @@ const config: CapacitorConfig = {
   appId: 'com.abilanbalakumaran.nexus',
   appName: 'Nexus',
   webDir: 'www',
-  bundledWebRuntime: false,
   plugins: {
     StatusBar: {
       overlaysWebView: true,
