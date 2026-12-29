@@ -125,3 +125,64 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0}
   html.pwa-standalone .composer-area{position:absolute;left:0;right:0;bottom:-28px;padding:0 8px 0;margin:0}
   html.pwa-standalone .chat-feed{padding-bottom:150px}
 }
+
+
+/* Composer minimal, en forme de capsule comme une barre de chat. */
+.composer-area{
+  padding:8px clamp(12px,4vw,36px) max(8px,env(safe-area-inset-bottom));
+}
+.composer-card{
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:8px;
+  padding:6px 10px;
+  border:1px solid color-mix(in srgb,var(--border) 55%,transparent);
+  border-radius:999px;
+  background:var(--surface);
+  box-shadow:none;
+  transition:border-color 150ms ease;
+}
+.composer-card:focus-within{
+  border-color:color-mix(in srgb,var(--text-muted) 45%,var(--border));
+  box-shadow:none;
+}
+.composer-area textarea{
+  order:2;
+  flex:1 1 auto;
+  width:0;
+  min-width:0;
+  min-height:44px;
+  max-height:140px;
+  padding:10px 2px;
+  line-height:1.45;
+}
+.composer-controls{display:contents}
+.composer-spacer{display:none}
+.composer-card .attach-btn{
+  order:1;
+  width:42px;
+  height:42px;
+  flex:0 0 42px;
+  padding:0;
+  color:var(--text);
+  background:transparent;
+  border:0;
+  border-radius:50%;
+}
+.composer-card .attach-btn:hover{background:var(--surface-hover)}
+.composer-card .attach-btn svg{width:24px;height:24px}
+.composer-card .send-btn{
+  order:3;
+  width:42px;
+  height:42px;
+  flex:0 0 42px;
+  border-radius:50%;
+}
+.composer-card .stop-btn{order:3;min-height:40px}
+@media(max-width:767px){
+  .composer-area{padding:6px 10px max(6px,env(safe-area-inset-bottom))}
+  .composer-card{gap:7px;padding:5px 8px}
+  .composer-area textarea{min-height:42px;font-size:16px}
+  .composer-card .attach-btn,.composer-card .send-btn{width:40px;height:40px;flex-basis:40px}
+}
