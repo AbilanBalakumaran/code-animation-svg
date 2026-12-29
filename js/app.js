@@ -454,7 +454,7 @@ async function handleGenerate(options = {}) {
     const clean = sanitizeSVG(result.svg);
     state.svgString = clean.svg;
     state.projectName = (result.title || 'animation').replace(/[^\p{L}\p{N}._ -]/gu, '').trim().slice(0, 64) || 'animation';
-    if (!/\\.svg$/i.test(state.projectName)) state.projectName += '.svg';
+    if (!/\.svg$/i.test(state.projectName)) state.projectName += '.svg';
     state.layers = parseLayers(clean.root);
     state.selectedLayerId = null;
     updateSvgChip();
@@ -832,6 +832,20 @@ function initEvents() {
   $$('.modal-close').forEach((button) => button.addEventListener('click', closeSettings));
   $('.modal-backdrop', settingsModal).addEventListener('click', closeSettings);
   $('#btn-save-settings').addEventListener('click', saveSettingsFromUI);
+  $('#btn-test-cloudflare').addEventListener('click', async () => {
+    const field = $('#cloudflare-api-url');
+    const status = $('#cloudflare-connection-status');
+    const base = field.value.trim().replace(/\\/$/, '');
+    if (!/^https:\\/\\//i.test(base)) { status.textContent = 'Saisis une URL HTTPS workers.dev valide.'; return; }
+    status.textContent = 'Test de connexion…';
+    try {
+      const response = await fetch(`${base}/health`);
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      const providers = (data.configuredProviders || []).join(', ') || 'aucun fournisseur LLM configuré';
+      status.textContent = `Connecté. Fournisseurs actifs : ${providers}.`;
+    } catch (error) { status.textContent = `Connexion impossible : ${error.message}`; }
+  });
   $$('.provider-tab').forEach((tab) => tab.addEventListener('click', () => {
     $$('.provider-tab').forEach((item) => { item.classList.remove('active'); item.setAttribute('aria-selected', 'false'); });
     $$('.provider-panel').forEach((panel) => { panel.classList.remove('active'); panel.hidden = true; });
