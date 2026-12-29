@@ -144,6 +144,10 @@ for(const vp of viewports){
       await page.locator('#file-input').setInputFiles({name:'nexus-check.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle id="c" cx="50" cy="50" r="30" fill="#059FFE"/></svg>')});
       await page.locator('#svg-chip').waitFor({state:'visible',timeout:5000});
       await page.frameLocator('iframe.svg-preview-frame').locator('svg').waitFor({state:'visible',timeout:5000});
+      const chipBox=await page.locator('#svg-chip').boundingBox();
+      const composerBox=await page.locator('.composer-card').boundingBox();
+      assert(chipBox&&composerBox&&chipBox.y+chipBox.height<=composerBox.y+1,
+        'SVG attachment chip overlaps the composer: chip='+JSON.stringify(chipBox)+' composer='+JSON.stringify(composerBox));
       await page.locator('#svg-chip-clear').click();
       await page.locator('#svg-chip').waitFor({state:'hidden'});
     });
