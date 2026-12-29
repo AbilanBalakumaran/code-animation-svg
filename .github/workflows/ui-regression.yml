@@ -1,0 +1,58 @@
+name: Nexus responsive UI regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "css/**"
+      - "js/**"
+      - "preview-frame.html"
+      - "manifest.json"
+      - "sw.js"
+      - "scripts/ui-smoke-test.mjs"
+      - ".github/workflows/ui-regression.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "css/**"
+      - "js/**"
+      - "preview-frame.html"
+      - "manifest.json"
+      - "sw.js"
+      - "scripts/ui-smoke-test.mjs"
+      - ".github/workflows/ui-regression.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-tests:
+    name: Browser responsive tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install app and browser test dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps \${{ matrix.browser }}
+      - name: Build native web bundle
+        run: npm run build
+      - name: Run viewport and interaction tests
+        env:
+          BROWSER: \${{ matrix.browser }}
+        run: node scripts/ui-smoke-test.mjs
+      - name: Save screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-ui-\${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 7
