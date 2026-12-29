@@ -423,3 +423,12 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
   line-height:44px!important;
   vertical-align:middle!important;
 }
+
+
+/* Mobile navigation must sit above every chat layer, including the composer. */
+@media(max-width:767px){
+  .chat-app .sidebar{z-index:90!important;}
+  .chat-app.mobile-sidebar-open .sidebar{transform:translateX(0)!important;visibility:visible!important;pointer-events:auto!important;}
+  .chat-app .sidebar-backdrop:not([hidden]){z-index:80!important;}
+  .chat-app.mobile-sidebar-open #chat-main{z-index:1;}
+}
