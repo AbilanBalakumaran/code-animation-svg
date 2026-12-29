@@ -484,19 +484,17 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
   }
 }
 
-/* iOS PWA: continue the sidebar surface through the bottom safe-area strip. */
+/* iOS PWA: keep the open drawer color visible in the bottom home-indicator safe area.
+   The app viewport stops above that strip, so paint the strip from the page background itself. */
 @media(max-width:767px){
-  html.pwa-standalone #app.chat-app .sidebar{
-    overflow:visible!important;
-  }
-  html.pwa-standalone #app.chat-app .sidebar::after{
-    content:"";
-    position:absolute;
-    top:100%;
-    left:0;
-    right:0;
-    height:env(safe-area-inset-bottom,0px);
-    background:var(--bg-sidebar);
-    pointer-events:none;
+  html.pwa-standalone:has(#app.mobile-sidebar-open),
+  html.pwa-standalone:has(#app.mobile-sidebar-open) body{
+    background:linear-gradient(
+      to right,
+      var(--bg-sidebar) 0,
+      var(--bg-sidebar) min(300px,calc(100vw - 56px)),
+      var(--bg) min(300px,calc(100vw - 56px)),
+      var(--bg) 100%
+    )!important;
   }
 }
