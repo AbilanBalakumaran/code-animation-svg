@@ -63,7 +63,11 @@ for(const vp of viewports){
   const jsErrors=[],consoleErrors=[];
   page.on('pageerror',e=>jsErrors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
-  await page.route('https://nexus-api.mangateamz2.workers.dev/health',r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({ok:true,configuredProviders:['test-provider']})}));
+  await page.route('**/health',r=>r.fulfill({
+    status:200,contentType:'application/json',
+    headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'},
+    body:JSON.stringify({ok:true,configuredProviders:['test-provider']})
+  }));
   try{
     await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
     await page.locator('#ai-prompt').waitFor({state:'visible'});
@@ -93,7 +97,12 @@ for(const vp of viewports){
         assert(d&&d.x>=-1&&d.x+d.width<=vp.width+1,'settings dialog outside viewport '+JSON.stringify(d));
         await page.locator('#cloudflare-api-url').fill('https://nexus-api.mangateamz2.workers.dev');
         await page.locator('#btn-test-cloudflare').click();
-        await page.locator('#cloudflare-connection-status').filter({hasText:'Connecté'}).waitFor({timeout:5000});
+        await page.waitForFunction(()=>{
+          const text=document.querySelector('#cloudflare-connection-status')?.textContent||'';
+          return text.includes('Connecté')||text.includes('Connexion impossible');
+        },{timeout:5000});
+        const connectionText=await page.locator('#cloudflare-connection-status').textContent();
+        assert(connectionText.includes('Connecté'),'health endpoint test failed: '+connectionText);
         await page.locator('#btn-save-settings').click();
         await page.locator('#modal-settings').waitFor({state:'hidden'});
         const savedUrl=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexus_ai_settings')||'{}').apiBaseUrl);
