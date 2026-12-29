@@ -94,13 +94,18 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 .composer-card{margin:0 auto;width:min(100%,900px);max-width:900px}
 .composer-disclaimer{display:none!important}
 @media(max-width:767px){
+  /* On iOS PWA, anchor the composer to the actual visual screen edge. */
   .composer-area{
-    position:sticky;
+    position:fixed;
+    left:0;
+    right:0;
     bottom:0;
-    padding:0 8px env(safe-area-inset-bottom);
+    width:100%;
+    padding:0 8px max(8px,env(safe-area-inset-bottom));
     background:var(--bg);
   }
   .composer-card{width:100%;padding:9px;border-radius:20px}
   .composer-area textarea{min-height:42px}
-  .chat-feed{padding-bottom:10px}
+  /* Keep the last conversation messages scrollable above the fixed composer. */
+  .chat-feed{padding-bottom:190px}
 }
