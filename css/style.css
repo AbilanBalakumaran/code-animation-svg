@@ -437,3 +437,7 @@ html.mobile-sidebar-portal-open,
 html.mobile-sidebar-portal-open body {
   background-color: var(--bg-sidebar) !important;
 }
+
+
+/* Reliable touch target for the mobile navigation trigger. */
+@media(max-width:767px){.mobile-menu-btn{position:relative;z-index:4;touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}}
