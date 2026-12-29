@@ -341,11 +341,7 @@ html.pwa-standalone .chat-app{height:100vh;height:100dvh;top:0;padding-bottom:0}
   align-self:center!important;
 }
 .composer-card > .composer-controls{
-  order:1!important;
-  display:flex!important;
-  flex:0 0 auto!important;
-  align-items:center!important;
-  gap:8px!important;
+  display:contents!important;
 }
 .composer-card .composer-file-hint,
 .composer-card .composer-spacer{display:none!important}
