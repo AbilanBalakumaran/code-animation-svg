@@ -1,5 +1,6 @@
 import DOMPurify from '../vendor/purify-3.5.2.es.mjs';
-import { DEFAULT_GEMINI_MODEL, REQUEST_TIMEOUT_MS } from './config.js';
+import { REQUEST_TIMEOUT_MS } from './config.js';
+import { CLOUDFLARE_API_URL } from './config.js';
 import { generateAnimation, loadSettings, saveSettings } from './ai.js';
 import { buildStandaloneHTML, downloadFile } from './exporter.js';
 import { deleteConversation, getConversation, listConversations, saveConversation } from './storage.js';
@@ -314,6 +315,13 @@ function renderMessage(entry) {
       try { await navigator.clipboard.writeText(entry.code); toast('Code copié.'); }
       catch (_) { toast('Le presse-papiers n’est pas accessible dans ce navigateur.'); }
     });
+    const downloadSvg = document.createElement('button');
+    downloadSvg.type = 'button'; downloadSvg.textContent = 'Télécharger SVG';
+    downloadSvg.addEventListener('click', () => {
+      const base = (entry.projectName || 'animation').replace(/\\.svg$/i, '').replace(/[^\\w.-]+/g, '-').slice(0, 48) || 'animation';
+      downloadFile(entry.svg, `${base}.svg`, 'image/svg+xml;charset=utf-8');
+      toast('SVG téléchargé.');
+    });
     const download = document.createElement('button');
     download.type = 'button'; download.textContent = 'Télécharger HTML';
     download.addEventListener('click', async () => {
@@ -329,7 +337,7 @@ function renderMessage(entry) {
         toast('Fichier HTML téléchargé.');
       } catch (error) { toast(error.message || 'Échec de l’export.'); }
     });
-    controls.append(play, replay, copy, download);
+    controls.append(play, replay, copy, downloadSvg, download);
     const details = document.createElement('details');
     details.className = 'code-details';
     const summary = document.createElement('summary'); summary.textContent = 'Voir le code';
@@ -406,14 +414,6 @@ function clearActiveSVG() {
 async function handleGenerate(options = {}) {
   const prompt = options.prompt || promptInput.value.trim();
   if (!prompt || state.isGenerating || !navigator.onLine) return;
-  if (!state.svgString) {
-    addMessage({ type: 'user', text: prompt });
-    addMessage({ type: 'notice', text: 'Ton message est bien reçu. La génération autonome à partir d’un simple prompt et l’analyse des pièces jointes nécessitent encore une évolution du moteur IA. Pour générer une animation avec le moteur actuel, joins un SVG.' });
-    promptInput.value = '';
-    promptInput.style.height = 'auto';
-    updateComposer();
-    return;
-  }
   if (!options.retry) {
     addMessage({ type: 'user', text: prompt });
     state.conversationTitle ||= prompt.slice(0, 48);
@@ -429,17 +429,22 @@ async function handleGenerate(options = {}) {
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_TIMEOUT_MS);
   try {
-    const code = await generateAnimation({
+    const result = await generateAnimation({
       prompt,
-      targetSelector: state.selectedLayerId ? `#${state.selectedLayerId}` : null,
-      layerList: state.layers,
       svgSnippet: state.svgString.slice(0, 6000),
       signal: controller.signal,
       onStatus: (message) => { typing.querySelector('span').textContent = message; },
     });
     if (requestId !== state.requestSequence) return;
+    const clean = sanitizeSVG(result.svg);
+    state.svgString = clean.svg;
+    state.projectName = (result.title || 'animation').replace(/[^\\p{L}\\p{N}._ -]/gu, '').trim().slice(0, 64) || 'animation';
+    if (!/\\.svg$/i.test(state.projectName)) state.projectName += '.svg';
+    state.layers = parseLayers(clean.root);
+    state.selectedLayerId = null;
+    updateSvgChip();
     state.lastFailedPrompt = '';
-    addMessage({ type: 'animation', text: 'Voici l’animation générée.', svg: state.svgString, code, projectName: state.projectName });
+    addMessage({ type: 'animation', text: `Voici ton animation SVG générée avec ${result.provider || 'Nexus'}.`, svg: state.svgString, code: result.code, projectName: state.projectName });
   } catch (error) {
     if (requestId !== state.requestSequence) return;
     if (error.name === 'AbortError') {
@@ -482,18 +487,7 @@ function openSettings() {
   if (app.classList.contains('mobile-sidebar-open')) setMobileSidebar(false, { focus: false });
   state.settingsReturnFocus = isMobileNavigation() ? mobileMenuButton : document.activeElement;
   const settings = loadSettings();
-  $('#gemini-key').value = settings.geminiKey;
-  $('#gemini-model').value = settings.geminiModel || DEFAULT_GEMINI_MODEL;
-  $('#local-url').value = settings.localUrl;
-  $('#local-model').value = settings.localModel;
-  $$('.provider-tab').forEach((tab) => {
-    const active = tab.dataset.provider === settings.provider;
-    tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active));
-  });
-  $$('.provider-panel').forEach((panel) => {
-    const active = panel.id === `provider-${settings.provider}`;
-    panel.classList.toggle('active', active); panel.hidden = !active;
-  });
+  $('#cloudflare-api-url').value = settings.apiBaseUrl || CLOUDFLARE_API_URL || '';
   settingsModal.hidden = false;
   app.inert = true;
   $('.modal-close', settingsDialog).focus();
@@ -509,17 +503,10 @@ function closeSettings() {
 }
 
 function saveSettingsFromUI() {
-  const provider = $('.provider-tab.active')?.dataset.provider || 'gemini';
   try {
-    saveSettings({
-      provider,
-      geminiKey: $('#gemini-key').value.trim(),
-      geminiModel: $('#gemini-model').value.trim() || DEFAULT_GEMINI_MODEL,
-      localUrl: $('#local-url').value.trim() || 'http://localhost:11434/v1/chat/completions',
-      localModel: $('#local-model').value.trim() || 'gemma2:9b',
-    });
+    saveSettings({ apiBaseUrl: $('#cloudflare-api-url').value.trim() });
     closeSettings();
-    toast('Paramètres enregistrés.');
+    toast('Connexion Cloudflare enregistrée.');
   } catch (_) { toast('Impossible d’enregistrer les paramètres dans ce navigateur.'); }
 }
 
