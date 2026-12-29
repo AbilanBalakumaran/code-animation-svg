@@ -2,6 +2,16 @@ name: Build Nexus native apps
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'js/**'
+      - 'css/**'
+      - 'index.html'
+      - 'package.json'
+      - 'capacitor.config.ts'
+      - 'scripts/**'
+      - '.github/workflows/native-build.yml'
 
 permissions:
   contents: read
