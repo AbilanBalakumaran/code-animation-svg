@@ -53,6 +53,8 @@ for(const vp of viewports){
   const mobile=vp.width<768;
   const context=await browser.newContext({viewport:{width:vp.width,height:vp.height},deviceScaleFactor:mobile?2:1,isMobile:mobile&&name!=='firefox',hasTouch:mobile&&name!=='firefox',serviceWorkers:'allow'});
   const page=await context.newPage();
+  page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(15000);
   const jsErrors=[],consoleErrors=[];
   page.on('pageerror',e=>jsErrors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
@@ -119,7 +121,13 @@ for(const vp of viewports){
     }
     await test(name+'/'+vp.name+' thème et suggestions',async()=>{
       const before=await page.locator('html').getAttribute('data-theme');
-      await page.locator('#btn-theme').click();
+      if(mobile){
+        await page.locator('#btn-mobile-menu').click();
+        await page.locator('#btn-theme').click();
+        await page.locator('#btn-sidebar-toggle').click();
+      }else{
+        await page.locator('#btn-theme').click();
+      }
       assert(await page.locator('html').getAttribute('data-theme')!==before,'theme button does nothing');
       await page.locator('.suggestion').first().click();
       assert((await page.locator('#ai-prompt').inputValue()).length>10,'suggestion did not populate prompt');
@@ -160,6 +168,8 @@ if(name==='chromium'||name==='webkit'){
     try{Object.defineProperty(navigator,'standalone',{configurable:true,value:true});}catch{}
   });
   const page=await context.newPage();
+  page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(15000);
   await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('pwa-standalone'));
   await test(name+'/PWA standalone : composer et hamburger',async()=>{
