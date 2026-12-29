@@ -90,6 +90,8 @@ Capacitor gère l'intégration avec les barres système et le clavier via ses pl
 
 ## Données et sécurité
 
-Les discussions restent stockées localement dans IndexedDB. La clé Gemini est enregistrée dans le stockage local du navigateur/appareil et envoyée directement à l'API Google. Nexus ne fournit ni proxy ni coffre-fort de secrets : protège l'accès à ton appareil. Une option de fournisseur local compatible avec l'API OpenAI est également disponible.
+Les clés des fournisseurs IA sont stockées comme secrets dans Cloudflare Workers et ne sont jamais intégrées à la PWA. La génération passe par le Worker décrit dans `cloudflare/README.md`. Les SVG importés ou générés sont assainis dans le navigateur avant aperçu.
 
-Les SVG importés sont assainis avec DOMPurify, puis filtrés. Les aperçus et les animations s'exécutent dans des iframes sandboxées. Le code généré reste du code exécutable : relis-le avant de le télécharger ou de le partager.
+Les discussions restent stockées localement dans IndexedDB. Le endpoint Worker est public pour être appelé depuis la PWA ; CORS ne constitue pas une authentification. Une règle Cloudflare WAF Rate Limiting et des plafonds de dépenses chez les fournisseurs sont nécessaires avant une ouverture publique large.
+
+Voir `cloudflare/README.md` pour le déploiement, la configuration des secrets et les tests.
