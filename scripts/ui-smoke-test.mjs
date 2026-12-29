@@ -25,6 +25,7 @@ const failures=[],passed=[],reports=[];
 const viewports=[
   {name:'phone-320',width:320,height:640},{name:'phone-375',width:375,height:667},
   {name:'phone-390',width:390,height:844},{name:'phone-430',width:430,height:932},
+  {name:'phone-landscape-640',width:640,height:360},{name:'phone-landscape-667',width:667,height:375},
   {name:'tablet-768',width:768,height:1024},{name:'tablet-1024',width:1024,height:768},
   {name:'desktop-1366',width:1366,height:768},{name:'desktop-1920',width:1920,height:1080}
 ];
@@ -192,6 +193,12 @@ for(const vp of viewports){
       await page.locator('#file-input').setInputFiles({name:'nexus-check.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle id="c" cx="50" cy="50" r="30" fill="#059FFE"/></svg>')});
       await page.locator('#svg-chip').waitFor({state:'visible',timeout:5000});
       await page.frameLocator('iframe.svg-preview-frame').locator('svg').waitFor({state:'visible',timeout:5000});
+      await page.locator('#toast').waitFor({state:'visible'});
+      if(mobile){
+        const toastBox=await page.locator('#toast').boundingBox();
+        assert(toastBox&&toastBox.width<vp.width-40,'mobile toast is still stretched across the screen: '+JSON.stringify(toastBox));
+        assert(await page.locator('#toast').evaluate(e=>getComputedStyle(e).pointerEvents==='none'),'toast blocks touch input');
+      }
       const chipBox=await page.locator('#svg-chip').boundingBox();
       const composerBox=await page.locator('.composer-card').boundingBox();
       assert(chipBox&&composerBox&&chipBox.y+chipBox.height<=composerBox.y+1,
