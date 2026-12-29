@@ -1,0 +1,17 @@
+name = "nexus-api"
+main = "worker.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+preview_urls = false
+
+[vars]
+PROVIDER_ORDER = "gemini,openai,groq,mistral,openrouter,requesty"
+GEMINI_MODEL = "gemini-3.5-flash"
+OPENAI_MODEL = "gpt-4.1-mini"
+GROQ_MODEL = "llama-3.3-70b-versatile"
+MISTRAL_MODEL = "mistral-large-latest"
+OPENROUTER_MODEL = "google/gemini-2.5-flash"
+REQUESTY_MODEL = "google/gemini-2.5-flash"
+
+[observability]
+enabled = true
