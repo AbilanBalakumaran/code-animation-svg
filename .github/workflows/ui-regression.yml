@@ -41,18 +41,18 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps \${{ matrix.browser }}
+          npx playwright install --with-deps ${{ matrix.browser }}
       - name: Build native web bundle
         run: npm run build
       - name: Run viewport and interaction tests
         env:
-          BROWSER: \${{ matrix.browser }}
+          BROWSER: ${{ matrix.browser }}
         run: node scripts/ui-smoke-test.mjs
       - name: Save screenshots and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nexus-ui-\${{ matrix.browser }}
+          name: nexus-ui-${{ matrix.browser }}
           path: test-results/
           if-no-files-found: warn
           retention-days: 7
