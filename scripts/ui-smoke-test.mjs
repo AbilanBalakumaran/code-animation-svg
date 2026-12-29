@@ -1,0 +1,181 @@
+import { createServer } from 'node:http';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, firefox, webkit } from 'playwright';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const name=process.env.BROWSER||'chromium';
+const type={chromium,firefox,webkit}[name];
+if(!type) throw new Error('Unknown browser '+name);
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
+    const file=path.resolve(root,pathname==='/'?'index.html':pathname.slice(1));
+    if(!file.startsWith(root+path.sep)) throw new Error('bad path');
+    res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
+    res.end(await readFile(file));
+  }catch{res.writeHead(404);res.end('Not found');}
+});
+await new Promise(r=>server.listen(4173,'127.0.0.1',r));
+await mkdir('test-results/'+name,{recursive:true});
+const browser=await type.launch({headless:true});
+const failures=[],passed=[],reports=[];
+const viewports=[
+  {name:'phone-320',width:320,height:640},{name:'phone-375',width:375,height:667},
+  {name:'phone-390',width:390,height:844},{name:'phone-430',width:430,height:932},
+  {name:'tablet-768',width:768,height:1024},{name:'tablet-1024',width:1024,height:768},
+  {name:'desktop-1366',width:1366,height:768},{name:'desktop-1920',width:1920,height:1080}
+];
+const assert=(ok,msg)=>{if(!ok)throw new Error(msg);};
+const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+async function test(label,fn){
+  try{await fn();passed.push(label);console.log('PASS '+label);}
+  catch(e){failures.push({label,error:String(e.stack||e)});console.error('FAIL '+label+' '+e.message);}
+}
+async function metrics(page,vp){
+  const m=await page.evaluate(()=>{
+    const r=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return {x:b.x,y:b.y,left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};};
+    const buttons=[...document.querySelectorAll('button:not([hidden])')].filter(e=>getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden').map(e=>{const b=e.getBoundingClientRect();return {text:e.getAttribute('aria-label')||e.textContent.trim().slice(0,30),left:b.left,right:b.right,width:b.width,height:b.height};});
+    return {docWidth:document.documentElement.scrollWidth,app:r('#app'),main:r('#chat-main'),sidebar:r('#app-sidebar'),menu:r('#btn-mobile-menu'),composer:r('.composer-card'),prompt:r('#ai-prompt'),attach:r('#btn-import'),send:r('#btn-generate'),buttons,htmlClass:document.documentElement.className};
+  });
+  assert(m.docWidth<=vp.width+1,'horizontal overflow '+m.docWidth+'>'+vp.width);
+  for(const b of m.buttons) if(b.width>0&&b.height>0) assert(b.left>=-1&&b.right<=vp.width+1,'button outside viewport '+JSON.stringify(b));
+  if(m.prompt&&m.attach&&m.send){
+    assert(!overlap(m.prompt,m.attach),'attach overlaps prompt');
+    assert(!overlap(m.prompt,m.send),'send overlaps prompt');
+    assert(m.attach.width>=36&&m.send.width>=36,'composer button touch target too small');
+  }
+  return m;
+}
+for(const vp of viewports){
+  const mobile=vp.width<768;
+  const context=await browser.newContext({viewport:{width:vp.width,height:vp.height},deviceScaleFactor:mobile?2:1,isMobile:mobile&&name!=='firefox',hasTouch:mobile&&name!=='firefox',serviceWorkers:'allow'});
+  const page=await context.newPage();
+  const jsErrors=[],consoleErrors=[];
+  page.on('pageerror',e=>jsErrors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
+  await page.route('https://nexus-api.mangateamz2.workers.dev/health',r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({ok:true,configuredProviders:['test-provider']})}));
+  try{
+    await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+    await page.locator('#ai-prompt').waitFor({state:'visible'});
+    await page.evaluate(()=>document.fonts.ready);
+    await test(name+'/'+vp.name+' boot sans erreur JS',async()=>assert(jsErrors.length===0,jsErrors.join(' | ')));
+    await test(name+'/'+vp.name+' alignement et débordement',async()=>{
+      const m=await metrics(page,vp);
+      assert(m.app&&m.app.width>0&&m.app.height>0,'app has no dimensions');
+      assert(m.composer&&m.composer.height>0,'composer invisible');
+    });
+    if(mobile){
+      await test(name+'/'+vp.name+' hamburger ouvre le menu',async()=>{
+        const b=await page.locator('#btn-mobile-menu').boundingBox();
+        assert(b&&b.width>=40&&b.height>=40,'hamburger absent ou trop petit');
+        if(name==='firefox') await page.locator('#btn-mobile-menu').click();
+        else await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+        await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+        const side=await page.locator('#app-sidebar').boundingBox();
+        assert(side&&side.x>=-1&&side.width<=301&&side.right<=vp.width+1,'sidebar shifted '+JSON.stringify(side));
+        assert(await page.locator('#app-sidebar').evaluate(e=>e.parentElement===document.body),'sidebar portal not attached to body');
+      });
+      await test(name+'/'+vp.name+' paramètres et test connexion',async()=>{
+        await page.locator('#btn-settings').click();
+        await page.locator('#modal-settings').waitFor({state:'visible'});
+        const d=await page.locator('.modal-dialog').boundingBox();
+        assert(d&&d.x>=-1&&d.right<=vp.width+1,'settings dialog outside viewport '+JSON.stringify(d));
+        await page.locator('#cloudflare-api-url').fill('https://nexus-api.mangateamz2.workers.dev');
+        await page.locator('#btn-test-cloudflare').click();
+        await page.locator('#cloudflare-connection-status').filter({hasText:'Connecté'}).waitFor({timeout:5000});
+        await page.locator('.modal-close').first().click();
+        await page.locator('#modal-settings').waitFor({state:'hidden'});
+      });
+      await test(name+'/'+vp.name+' voile et bouton interne ferment le menu',async()=>{
+        await page.locator('#btn-mobile-menu').click();
+        await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+        await page.locator('#sidebar-backdrop').click({position:{x:vp.width-12,y:80}});
+        await page.waitForFunction(()=>!document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+        await page.locator('#btn-mobile-menu').click();
+        await page.locator('#btn-sidebar-toggle').click();
+        await page.waitForFunction(()=>!document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+        assert(await page.locator('#app-sidebar').evaluate(e=>e.parentElement.id==='app'),'sidebar not restored');
+      });
+    }else{
+      await test(name+'/'+vp.name+' sidebar desktop se replie et se déploie',async()=>{
+        const side=page.locator('#app-sidebar');
+        assert((await side.boundingBox()).width>=250,'sidebar desktop absent');
+        await page.locator('#btn-sidebar-toggle').click();
+        await page.waitForFunction(()=>document.querySelector('#app').classList.contains('sidebar-collapsed'));
+        assert((await side.boundingBox()).width<=60,'sidebar not collapsed');
+        await page.locator('#btn-sidebar-toggle').click();
+        await page.waitForFunction(()=>!document.querySelector('#app').classList.contains('sidebar-collapsed'));
+        assert((await side.boundingBox()).width>=250,'sidebar did not expand');
+      });
+      await test(name+'/'+vp.name+' paramètres desktop',async()=>{
+        await page.locator('#btn-settings').click();
+        await page.locator('#modal-settings').waitFor({state:'visible'});
+        await page.locator('.modal-close').first().click();
+        await page.locator('#modal-settings').waitFor({state:'hidden'});
+      });
+    }
+    await test(name+'/'+vp.name+' thème et suggestions',async()=>{
+      const before=await page.locator('html').getAttribute('data-theme');
+      await page.locator('#btn-theme').click();
+      assert(await page.locator('html').getAttribute('data-theme')!==before,'theme button does nothing');
+      await page.locator('.suggestion').first().click();
+      assert((await page.locator('#ai-prompt').inputValue()).length>10,'suggestion did not populate prompt');
+      assert(await page.locator('#btn-generate').isEnabled(),'send button remains disabled');
+      await page.locator('#ai-prompt').fill('');
+    });
+    await test(name+'/'+vp.name+' import SVG, preview, clear',async()=>{
+      await page.locator('#file-input').setInputFiles({name:'nexus-check.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle id="c" cx="50" cy="50" r="30" fill="#059FFE"/></svg>')});
+      await page.locator('#svg-chip').waitFor({state:'visible',timeout:5000});
+      await page.frameLocator('iframe.svg-preview-frame').locator('svg').waitFor({state:'visible',timeout:5000});
+      await page.locator('#svg-chip-clear').click();
+      await page.locator('#svg-chip').waitFor({state:'hidden'});
+    });
+    await test(name+'/'+vp.name+' état hors ligne',async()=>{
+      await context.setOffline(true);
+      await page.waitForTimeout(100);
+      assert(await page.locator('#network-status').isVisible(),'offline badge missing');
+      assert(await page.locator('#btn-generate').isDisabled(),'generate enabled offline');
+      await context.setOffline(false);
+      await page.waitForTimeout(100);
+      assert(await page.locator('#network-status').isHidden(),'offline badge not cleared');
+    });
+    const m=await metrics(page,vp);
+    reports.push({viewport:vp,metrics:m,jsErrors,consoleErrors});
+    await page.screenshot({path:'test-results/'+name+'/'+vp.name+'.png'});
+    if(jsErrors.length)failures.push({label:name+'/'+vp.name+' JavaScript',error:jsErrors.join(' | ')});
+  }catch(e){
+    failures.push({label:name+'/'+vp.name+' scenario',error:String(e.stack||e)});
+    console.error('FATAL '+vp.name+' '+e.message);
+    try{await page.screenshot({path:'test-results/'+name+'/'+vp.name+'-failure.png'});}catch{}
+  }finally{await context.close();}
+}
+if(name==='chromium'||name==='webkit'){
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'allow'});
+  await context.addInitScript(()=>{
+    const native=window.matchMedia.bind(window);
+    window.matchMedia=q=>q==='(display-mode: standalone)'?{matches:true,media:q,onchange:null,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){},dispatchEvent(){return false;}}:native(q);
+    try{Object.defineProperty(navigator,'standalone',{configurable:true,value:true});}catch{}
+  });
+  const page=await context.newPage();
+  await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('pwa-standalone'));
+  await test(name+'/PWA standalone : composer et hamburger',async()=>{
+    const c=await page.locator('.composer-card').boundingBox();
+    assert(c&&c.y>=0&&c.bottom<=844+1,'composer clipped '+JSON.stringify(c));
+    await page.locator('#btn-mobile-menu').click();
+    await page.waitForFunction(()=>document.querySelector('#app').classList.contains('mobile-sidebar-open'));
+    const s=await page.locator('#app-sidebar').boundingBox();
+    assert(s&&s.x>=-1&&s.right<=390+1,'sidebar PWA shifted '+JSON.stringify(s));
+  });
+  await page.screenshot({path:'test-results/'+name+'/pwa-standalone-phone.png'});
+  await context.close();
+}
+await browser.close();
+await new Promise(r=>server.close(r));
+const summary={browser:name,passed:passed.length,failed:failures.length,failures,reports};
+await writeFile('test-results/'+name+'-report.json',JSON.stringify(summary,null,2));
+console.log(JSON.stringify({browser:name,passed:passed.length,failed:failures.length,failures},null,2));
+if(failures.length)process.exitCode=1;
