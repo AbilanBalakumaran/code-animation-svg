@@ -860,7 +860,13 @@ function initEvents() {
     if (isMobileNavigation()) setMobileSidebar(false);
     else setDesktopSidebarCollapsed(!app.classList.contains('sidebar-collapsed'));
   });
-  mobileMenuButton.addEventListener('click', () => setMobileSidebar(!app.classList.contains('mobile-sidebar-open')));
+  // Pointer events are more reliable than synthesized click events in installed mobile PWAs.
+  mobileMenuButton.addEventListener('pointerup', (event) => {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setMobileSidebar(!app.classList.contains('mobile-sidebar-open'));
+  });
   $('#sidebar-backdrop').addEventListener('click', () => setMobileSidebar(false));
   $('#btn-new-chat').addEventListener('click', startNewConversation);
   themeButton.addEventListener('click', toggleTheme);
