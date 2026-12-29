@@ -49,7 +49,7 @@ async function metrics(page,vp){
     assert(Math.abs(m.attach.top-m.send.top)<=6,'attach and send buttons are not on the same row');
     if(m.fileHint&&m.fileHint.height>0){
       assert(m.fileHint.height<=22,'desktop file hint wraps vertically: '+JSON.stringify(m.fileHint));
-      assert(Math.abs(m.fileHint.top-m.attach.top)<=8,'desktop file hint is not aligned with attach button');
+      assert(Math.abs((m.fileHint.top+m.fileHint.height/2)-(m.attach.top+m.attach.height/2))<=8,'desktop file hint is not vertically centered with attach button: hint='+JSON.stringify(m.fileHint)+' attach='+JSON.stringify(m.attach));
     }
   }
   return m;
